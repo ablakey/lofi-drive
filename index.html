@@ -195,6 +195,23 @@
         border-radius: 4px;
         pointer-events: none;
       }
+      #fov-ctl {
+        position: fixed;
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        left: max(10px, env(safe-area-inset-left, 0px));
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        font: 500 11px var(--mono);
+        color: var(--fg);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+      #fov-ctl input {
+        width: 110px;
+      }
       [hidden] {
         display: none !important;
       }
@@ -202,13 +219,18 @@
 
     <canvas
       id="scene"
-      aria-label="A low-poly car driving through an endless parking lot. Drag to orbit the camera."
+      aria-label="A low-poly car driving at night down a highway between farm fields and a forest. Drag to look around."
     ></canvas>
 
     <p class="hint" id="hint">
       WASD or arrows to drive, S or down to brake, L for lights, R for static, T
       for timeline, V for view. Drag to look around.
     </p>
+    <label id="fov-ctl">
+      FOV
+      <input id="fov" type="range" min="40" max="120" step="1" />
+      <span id="fov-val"></span>
+    </label>
     <button id="btn-debug" aria-pressed="false" aria-label="Timeline debug">
       TIMELINE
     </button>
@@ -247,37 +269,18 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script>
-      const BODY_COLOURS = [
-        "#ef476f",
-        "#ffb703",
-        "#2ec4b6",
-        "#6c5ce7",
-        "#ecebe6",
-      ];
-      const LOT_COLOURS = [...BODY_COLOURS, "#3a86ff", "#8ac926", "#f4723b"];
       const HORIZON = 1380906;
       const WHEELBASE = 2.8;
-      const STALL_W = 3;
-      const PERIOD = 19;
-      const BLOCK = 12;
-      const POLE_SLOT = 6;
-      const GAP_EVERY = 100;
-      const POLE_EVERY = 3;
-      const isPole = (i) =>
-        ((i % BLOCK) + BLOCK) % BLOCK === POLE_SLOT &&
-        ((Math.floor(i / BLOCK) % POLE_EVERY) + POLE_EVERY) % POLE_EVERY === 0;
-      const isStall = (i) => ((i % BLOCK) + BLOCK) % BLOCK >= 2 && !isPole(i);
-      function gapIn(rowId, seg) {
-        let i = seg * GAP_EVERY + Math.floor(hash(seg, rowId, 77) * GAP_EVERY);
-        while (!isStall(i)) i++;
-        return i;
-      }
-      const isOpen = (i, rowId) => {
-        const seg = Math.floor(i / GAP_EVERY);
-        return gapIn(rowId, seg) === i || gapIn(rowId, seg - 1) === i;
-      };
-      const IR = 45;
-      const KR = 7;
+      // Highway runs along +x. Car-right (+z) is farmland, car-left (-z) is forest.
+      const LANE_W = 3.6;
+      const SHOULDER = 2;
+      const FENCE_Z = 9;
+      const FOREST_Z = -10;
+      const LAMP_Z = LANE_W + SHOULDER + 0.6;
+      const LAMP_HEAD_Z = LANE_W;
+      const CHUNK = 24;
+      const CHUNK_RANGE = 7;
+      const LAMP_EVERY = 3;
       const flat = (color) =>
         new THREE.MeshPhongMaterial({
           color,
@@ -313,7 +316,7 @@
       const LAMP_FULL = 24;
       const LAMP_OFF = 50;
       const poleLights = [0, 1, 2, 3, 4, 5].map(() => {
-        const l = new THREE.PointLight(16762992, 0, 50, 1.5);
+        const l = new THREE.PointLight(16762992, 0, 30, 1.5);
         scene.add(l);
         return l;
       });
@@ -327,12 +330,13 @@
       }
       window.addEventListener("resize", resize);
       resize();
-      const bodyMat = flat(BODY_COLOURS[0]);
+      const bodyMat = flat("#34507a");
       function buildCar(body) {
         const car2 = new THREE.Group();
         const dark = flat(2302255);
         const glass = flat(2832999);
-        const bodyGeo = new THREE.BoxGeometry(4.4, 0.8, 2);
+        // body runs x -2.6..2.2; extra length is all trunk
+        const bodyGeo = new THREE.BoxGeometry(4.8, 0.8, 2);
         const bp = bodyGeo.attributes.position;
         for (let i = 0; i < bp.count; i++) {
           const x = bp.getX(i);
@@ -341,7 +345,7 @@
         }
         bodyGeo.computeVertexNormals();
         const lower = new THREE.Mesh(bodyGeo, body);
-        lower.position.y = 0.75;
+        lower.position.set(-0.2, 0.75, 0);
         car2.add(lower);
         const cabGeo = new THREE.BoxGeometry(2.2, 0.7, 1.8);
         const cp = cabGeo.attributes.position;
@@ -367,7 +371,7 @@
         );
         front.position.set(2.2, 0.54, 0);
         const rear = front.clone();
-        rear.position.x = -2.2;
+        rear.position.x = -2.6;
         car2.add(front, rear);
         const headMat = flat(16773800);
         const tailMat = flat(16726862);
@@ -381,22 +385,8 @@
             new THREE.BoxGeometry(0.1, 0.2, 0.46),
             tailMat,
           );
-          tail.position.set(-2.2, 0.82, z * 0.95);
+          tail.position.set(-2.6, 0.82, z * 0.95);
           car2.add(head, tail);
-        }
-        const wing = new THREE.Mesh(
-          new THREE.BoxGeometry(0.55, 0.06, 1.7),
-          dark,
-        );
-        wing.position.set(-2, 1.32, 0);
-        car2.add(wing);
-        for (const z of [-0.6, 0.6]) {
-          const post = new THREE.Mesh(
-            new THREE.BoxGeometry(0.1, 0.26, 0.1),
-            dark,
-          );
-          post.position.set(-2, 1.18, z);
-          car2.add(post);
         }
         const tyreGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.38, 8).rotateX(
           Math.PI / 2,
@@ -424,19 +414,19 @@
           }
         }
         const shadow = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.8, 2.4).rotateX(-Math.PI / 2),
+          new THREE.PlaneGeometry(5.2, 2.4).rotateX(-Math.PI / 2),
           new THREE.MeshBasicMaterial({
             color: 0,
             transparent: true,
             opacity: 0.28,
           }),
         );
-        shadow.position.y = 0.04;
+        shadow.position.set(-0.2, 0.04, 0);
         car2.add(shadow);
         return { car: car2, spinners: spinners2, steerers: steerers2, lower };
       }
       const { car, spinners, steerers, lower } = buildCar(bodyMat);
-      car.position.y = 0.04;
+      car.position.set(0, 0.06, LANE_W / 2);
       scene.add(car);
       const HEAD_INTENSITY = 2.6;
       const headlights = [];
@@ -455,7 +445,7 @@
         headlights.push(beam);
       }
       // Car-local: +x forward, +y up, +z right. Left-hand drive.
-      const EYE = new THREE.Vector3(-0.38, 1.3, -0.42);
+      const EYE = new THREE.Vector3(-0.24, 1.3, -0.42);
       function buildCockpit() {
         const g = new THREE.Group();
         const trim = flat(0x2b2a35);
@@ -497,8 +487,8 @@
         };
 
         // hood + trunk deck stand in for the exterior lower body, which is hidden in first person
-        box(1.38, 0.04, 2, bodyMat, 1.51, 0.881, 0).rotation.z = -0.0455;
-        box(0.85, 0.04, 2, bodyMat, -1.775, 1.031, 0).rotation.z = -0.0455;
+        box(1.38, 0.04, 2, bodyMat, 1.51, 0.879, 0).rotation.z = -0.0417;
+        box(1.25, 0.04, 2, bodyMat, -1.975, 1.024, 0).rotation.z = -0.0417;
         box(0.12, 0.16, 1.8, trim, 0.84, 1.0, 0);
         for (const z of [-0.36, 0.26])
           box(0.02, 0.012, 0.5, trim, 0.86, 1.1, z);
@@ -648,7 +638,7 @@
         // steering column, wiper/blinker stalks, wheel
         const column = new THREE.Group();
         // placed so the gauges sit between the hub and the top of the rim from EYE
-        column.position.set(0.12, 1.01, -0.42);
+        column.position.set(0.12, 1.03, -0.42);
         column.rotation.z = -0.55;
         g.add(column);
         box(0.32, 0.07, 0.08, trim, 0.19, 0, 0, column);
@@ -671,21 +661,21 @@
         box(0.035, 0.15, 0.02, wheelMat, 0, -0.12, 0, wheel);
 
         // rear-view mirror (blank for now) + air freshener
-        box(0.02, 0.06, 0.02, trim, 0.4, 1.69, 0);
+        box(0.02, 0.04, 0.02, trim, 0.4, 1.7, -0.16);
         const rvm = new THREE.Group();
-        rvm.position.set(0.39, 1.64, 0);
+        rvm.position.set(0.39, 1.635, -0.16);
         rvm.rotation.y = -0.22;
         g.add(rvm);
-        box(0.03, 0.065, 0.24, trim, 0, 0, 0, rvm);
+        box(0.03, 0.085, 0.32, trim, 0, 0, 0, rvm);
         facingDriver(
-          new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.05), mirrorMat),
+          new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.07), mirrorMat),
           -0.016,
           0,
           0,
           rvm,
         );
         const freshener = new THREE.Group();
-        freshener.position.set(0.38, 1.607, 0.06);
+        freshener.position.set(0.38, 1.59, -0.09);
         g.add(freshener);
         box(0.003, 0.05, 0.003, chrome, 0, -0.025, 0, freshener);
         const tree = new THREE.Mesh(
@@ -708,15 +698,31 @@
         g.add(shiftKnob);
         box(0.2, 0.03, 0.04, trim, -0.12, 0.76, 0).rotation.z = 0.25;
 
-        // seats
+        // front buckets, pulled forward under the driver
         for (const s of [-1, 1]) {
           const z = s * 0.42;
-          box(0.5, 0.3, 0.48, seatMat, -0.5, 0.62, z);
-          box(0.14, 0.62, 0.48, seatMat, -0.82, 1.06, z).rotation.z = 0.12;
-          box(0.1, 0.16, 0.26, seatMat, -0.86, 1.48, z);
+          box(0.46, 0.3, 0.48, seatMat, -0.23, 0.62, z);
+          box(0.14, 0.5, 0.48, seatMat, -0.53, 1.0, z).rotation.z = 0.12;
+          box(0.1, 0.13, 0.24, seatMat, -0.56, 1.335, z);
         }
-        box(0.4, 0.25, 1.5, seatMat, -1.05, 0.57, 0);
-        box(0.13, 0.42, 1.5, seatMat, -1.27, 0.9, 0);
+
+        // rear bench, early-90s sedan style: three places, contoured outboard seats, fold-up armrest
+        const benchSeam = flat(0x34313f);
+        box(0.44, 0.2, 1.56, seatMat, -1.0, 0.56, 0);
+        box(0.14, 0.5, 1.56, seatMat, -1.21, 0.92, 0).rotation.z = 0.15;
+        for (const s of [-1, 1]) {
+          box(0.4, 0.04, 0.5, seatMat, -0.99, 0.68, s * 0.5);
+          box(0.05, 0.42, 0.5, seatMat, -1.13, 0.93, s * 0.5).rotation.z = 0.15;
+          box(0.02, 0.03, 0.04, chrome, -1.12, 0.68, s * 0.2);
+          // parcel-shelf speakers
+          const spk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, 0.02, 8),
+            glowFace,
+          );
+          spk.position.set(-1.3, 1.095, s * 0.5);
+          g.add(spk);
+        }
+        box(0.06, 0.36, 0.26, benchSeam, -1.14, 0.9, 0).rotation.z = 0.15;
         box(0.16, 0.03, 1.6, trim, -1.3, 1.075, 0);
 
         function setRadio(text) {
@@ -739,14 +745,52 @@
       dashLight.position.set(0.2, 1.15, -0.25);
       car.add(dashLight);
       let firstPerson = true;
+      const FP_VFOV = 85;
+      // with FP_VFOV, gives V85/H60 at 422x675 (the tuned reference size)
+      const FP_MIN_HFOV = 59;
+      // neither axis may exceed this, to avoid fisheye on very tall or very wide screens
+      const FP_MAX_FOV = 90;
+      // ultra-wide windows still need enough height to show the gauges
+      const FP_MIN_VFOV = 60;
+      const fovSlider = document.getElementById("fov");
+      const fovVal = document.getElementById("fov-val");
+      let fovOverride = null;
+      fovSlider.addEventListener("input", () => {
+        fovOverride = Number(fovSlider.value);
+        applyFov();
+      });
+      function applyFov() {
+        const vForH = (h) =>
+          (2 * Math.atan(Math.tan((h * Math.PI) / 360) / camera.aspect) * 180) /
+          Math.PI;
+        const v =
+          fovOverride ??
+          Math.max(
+            Math.min(
+              Math.max(FP_VFOV, vForH(FP_MIN_HFOV)),
+              FP_MAX_FOV,
+              vForH(FP_MAX_FOV),
+            ),
+            FP_MIN_VFOV,
+          );
+        camera.fov = firstPerson ? v : 55;
+        camera.updateProjectionMatrix();
+        const hDeg =
+          (2 *
+            Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) *
+            180) /
+          Math.PI;
+        fovSlider.value = String(Math.round(camera.fov));
+        fovVal.textContent = `V ${Math.round(camera.fov)}\u00b0 H ${Math.round(hDeg)}\u00b0 @ ${innerWidth}x${innerHeight}`;
+      }
+      window.addEventListener("resize", applyFov);
       function setView(fp) {
         firstPerson = fp;
         cockpit.group.visible = fp;
         lower.visible = !fp;
         dashLight.intensity = fp ? 0.8 : 0;
-        camera.fov = fp ? 82 : 55;
         camera.near = fp ? 0.05 : 0.1;
-        camera.updateProjectionMatrix();
+        applyFov();
       }
       setView(true);
       window.addEventListener("keydown", (e) => {
@@ -780,178 +824,9 @@
         out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
         return out;
       }
-      const V_DARK = flat(2302255);
-      const V_GLASS = flat(2832999);
-      const V_HEAD = flat(16773800);
-      const V_TAIL = flat(16726862);
-      const V_TYRE = flat(1841959);
-      const V_HUB = flat(15328754);
-      const V_WHITE = flat(15526886);
-      function vbox(w, h, d, x, y, z, mat) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y, z);
-        return m;
-      }
-      function taper(w, h, d, kx, kz, x, y, mat) {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const p = geo.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          if (p.getY(i) > 0) {
-            p.setX(i, p.getX(i) * kx);
-            p.setZ(i, p.getZ(i) * kz);
-          }
-        }
-        geo.computeVertexNormals();
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(x, y, 0);
-        return m;
-      }
-      function addWheels(g, xs, zOff, r, width = 0.34) {
-        const tyre = new THREE.CylinderGeometry(r, r, width, 8).rotateX(
-          Math.PI / 2,
-        );
-        const hub = new THREE.CylinderGeometry(
-          r * 0.52,
-          r * 0.52,
-          width + 0.04,
-          6,
-        ).rotateX(Math.PI / 2);
-        for (const x of xs) {
-          for (const s of [-1, 1]) {
-            const t = new THREE.Mesh(tyre, V_TYRE);
-            t.position.set(x, r, s * zOff);
-            const h = new THREE.Mesh(hub, V_HUB);
-            h.position.copy(t.position);
-            g.add(t, h);
-          }
-        }
-      }
-      function addEnds(g, xf, xr, yBump, yLamp, w) {
-        g.add(
-          vbox(0.16, 0.26, w, xf, yBump, 0, V_DARK),
-          vbox(0.16, 0.26, w, xr, yBump, 0, V_DARK),
-        );
-        for (const z of [-w * 0.36, w * 0.36]) {
-          g.add(
-            vbox(0.1, 0.18, w * 0.21, xf, yLamp, z, V_HEAD),
-            vbox(0.1, 0.2, w * 0.23, xr, yLamp, z, V_TAIL),
-          );
-        }
-      }
-      function buildHatch(body) {
-        const g = new THREE.Group();
-        g.add(vbox(3.8, 0.75, 1.8, 0, 0.72, 0, body));
-        g.add(taper(2.3, 0.72, 1.7, 0.78, 0.88, -0.35, 1.45, V_GLASS));
-        g.add(vbox(1.8, 0.07, 1.5, -0.35, 1.83, 0, body));
-        addEnds(g, 1.9, -1.9, 0.5, 0.78, 1.7);
-        addWheels(g, [1.2, -1.2], 0.85, 0.36);
-        return g;
-      }
-      function buildSuv(body) {
-        const g = new THREE.Group();
-        g.add(vbox(4.5, 0.85, 2, 0, 0.88, 0, body));
-        g.add(taper(3.4, 0.85, 1.9, 0.85, 0.92, -0.3, 1.72, V_GLASS));
-        g.add(vbox(2.9, 0.08, 1.75, -0.3, 2.17, 0, body));
-        for (const z of [-0.7, 0.7])
-          g.add(vbox(2.8, 0.06, 0.06, -0.3, 2.25, z, V_DARK));
-        const spare = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.4, 0.4, 0.28, 8).rotateZ(Math.PI / 2),
-          V_DARK,
-        );
-        spare.position.set(-2.38, 1.15, 0);
-        g.add(spare);
-        addEnds(g, 2.25, -2.25, 0.58, 0.95, 1.9);
-        addWheels(g, [1.4, -1.4], 1, 0.46, 0.4);
-        return g;
-      }
-      function buildPickup(body) {
-        const g = new THREE.Group();
-        g.add(vbox(5, 0.7, 2, 0, 0.8, 0, body));
-        g.add(taper(1.8, 0.8, 1.85, 0.8, 0.9, 0.75, 1.55, V_GLASS));
-        g.add(vbox(1.3, 0.07, 1.6, 0.75, 1.98, 0, body));
-        g.add(vbox(2, 0.04, 1.8, -1.5, 1.17, 0, V_DARK));
-        for (const z of [-0.96, 0.96])
-          g.add(vbox(2.2, 0.4, 0.08, -1.45, 1.35, z, body));
-        g.add(vbox(0.08, 0.4, 1.9, -0.4, 1.35, 0, body));
-        g.add(vbox(0.08, 0.4, 1.9, -2.5, 1.35, 0, body));
-        addEnds(g, 2.5, -2.5, 0.55, 0.85, 1.9);
-        addWheels(g, [1.6, -1.5], 1, 0.45, 0.4);
-        return g;
-      }
-      function buildVan(body) {
-        const g = new THREE.Group();
-        g.add(vbox(4.8, 1.75, 2, 0, 1.32, 0, body));
-        g.add(vbox(4.6, 0.06, 1.9, 0, 2.22, 0, V_WHITE));
-        g.add(vbox(4.82, 0.22, 2.02, 0, 0.78, 0, V_WHITE));
-        g.add(vbox(0.1, 0.75, 1.8, 2.41, 1.75, 0, V_GLASS));
-        for (const z of [-1.01, 1.01])
-          g.add(vbox(0.9, 0.5, 0.04, 1.55, 1.78, z, V_GLASS));
-        addEnds(g, 2.45, -2.45, 0.55, 0.95, 1.9);
-        addWheels(g, [1.5, -1.5], 0.95, 0.42, 0.38);
-        return g;
-      }
-      function buildMicro(body) {
-        const g = new THREE.Group();
-        g.add(vbox(2.7, 0.65, 1.45, 0, 0.66, 0, body));
-        g.add(taper(1.6, 0.75, 1.35, 0.8, 0.9, -0.1, 1.3, V_GLASS));
-        g.add(vbox(1.2, 0.06, 1.15, -0.1, 1.69, 0, body));
-        addEnds(g, 1.35, -1.35, 0.46, 0.7, 1.35);
-        addWheels(g, [0.85, -0.85], 0.68, 0.29, 0.24);
-        return g;
-      }
-      function bike(g, z, rotY, body) {
-        const b = new THREE.Group();
-        b.add(vbox(0.4, 0.3, 0.3, 0, 0.5, 0, flat(9078440)));
-        b.add(vbox(1.3, 0.14, 0.18, 0, 0.62, 0, V_DARK));
-        b.add(vbox(0.5, 0.3, 0.3, 0.2, 0.86, 0, body));
-        b.add(vbox(0.55, 0.1, 0.28, -0.35, 0.86, 0, V_DARK));
-        b.add(vbox(0.08, 0.5, 0.08, 0.66, 0.72, 0, V_DARK));
-        b.add(vbox(0.08, 0.06, 0.6, 0.66, 1, 0, V_DARK));
-        b.add(vbox(0.1, 0.14, 0.16, 0.74, 0.88, 0, V_HEAD));
-        b.add(vbox(0.08, 0.08, 0.16, -0.68, 0.84, 0, V_TAIL));
-        const tyre = new THREE.CylinderGeometry(0.34, 0.34, 0.13, 8).rotateX(
-          Math.PI / 2,
-        );
-        const hub = new THREE.CylinderGeometry(0.17, 0.17, 0.15, 6).rotateX(
-          Math.PI / 2,
-        );
-        for (const x of [-0.62, 0.62]) {
-          const t = new THREE.Mesh(tyre, V_TYRE);
-          t.position.set(x, 0.34, 0);
-          const h = new THREE.Mesh(hub, V_HUB);
-          h.position.copy(t.position);
-          b.add(t, h);
-        }
-        b.position.z = z;
-        b.rotation.y = rotY;
-        g.add(b);
-      }
-      function buildBikes(body) {
-        const g = new THREE.Group();
-        bike(g, -0.75, 0.12, body);
-        bike(g, 0.75, -0.1, flat(15526886));
-        return g;
-      }
-      const VEHICLES = [
-        { build: (b) => buildCar(b).car, weight: 0.2, len: 4.4, wid: 2 },
-        { build: buildHatch, weight: 0.2, len: 3.9, wid: 1.8 },
-        { build: buildSuv, weight: 0.17, len: 5, wid: 2 },
-        { build: buildPickup, weight: 0.13, len: 5.1, wid: 2 },
-        { build: buildVan, weight: 0.1, len: 4.9, wid: 2 },
-        { build: buildMicro, weight: 0.08, len: 2.8, wid: 1.5 },
-        { build: buildBikes, weight: 0.12, len: 2, wid: 2.4 },
-      ];
-      function pickVehicle(h) {
-        let acc = 0;
-        for (let v = 0; v < VEHICLES.length; v++) {
-          acc += VEHICLES[v].weight;
-          if (h < acc) return v;
-        }
-        return 0;
-      }
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2),
-        flat(4012879),
+        flat(0x1f261d),
       );
       scene.add(ground);
       function instanced(geo, mat, cap) {
@@ -961,42 +836,66 @@
         scene.add(im);
         return im;
       }
-      const lotMat = new THREE.MeshPhongMaterial({
+      const bakedMat = new THREE.MeshPhongMaterial({
         vertexColors: true,
         flatShading: true,
         shininess: 0,
         specular: 0,
       });
-      const PARKED_CAP = 220;
-      const parked = VEHICLES.map((v) =>
-        LOT_COLOURS.map((hex) =>
-          instanced(bakeGroup(v.build(flat(hex))), lotMat, PARKED_CAP),
-        ),
+      // Strips that only vary across z follow the car along x. Heights are a few cm apart to avoid z-fighting.
+      const ROAD_LEN = CHUNK * (CHUNK_RANGE + 1) * 2;
+      const road = new THREE.Group();
+      const strip = (width, zc, y, color) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(ROAD_LEN, width).rotateX(-Math.PI / 2),
+          flat(color),
+        );
+        m.position.set(0, y, zc);
+        road.add(m);
+      };
+      strip(300, FENCE_Z + 150, 0.02, 0x2a251d);
+      strip(300, FOREST_Z + 1 - 150, 0.02, 0x161c17);
+      strip((LANE_W + SHOULDER) * 2, 0, 0.04, 0x3a3735);
+      strip(LANE_W * 2, 0, 0.06, 0x2a2a33);
+      for (const s of [-1, 1]) strip(0.14, s * (LANE_W - 0.2), 0.08, 0xd8d8d0);
+      scene.add(road);
+      const dashes = instanced(
+        new THREE.BoxGeometry(3, 0.02, 0.13),
+        flat(0xd9b84a),
+        200,
       );
-      const lines = instanced(
-        new THREE.BoxGeometry(0.14, 0.02, 5.2),
-        flat(15328754),
-        3200,
+      const posts = instanced(
+        new THREE.BoxGeometry(0.12, 1.1, 0.12).translate(0, 0.55, 0),
+        flat(0x4a3f33),
+        200,
       );
-      const shadows = instanced(
-        new THREE.PlaneGeometry(4.8, 2.3).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({
-          color: 0,
-          transparent: true,
-          opacity: 0.28,
-          depthWrite: false,
-        }),
-        2900,
+      const rails = instanced(
+        new THREE.BoxGeometry(CHUNK, 0.08, 0.05),
+        flat(0x4a3f33),
+        40,
       );
       const poles = instanced(
         new THREE.CylinderGeometry(0.12, 0.16, 7, 5).translate(0, 3.5, 0),
         flat(2762808),
-        120,
+        20,
+      );
+      const arms = instanced(
+        new THREE.BoxGeometry(0.12, 0.12, LAMP_Z - LAMP_HEAD_Z).translate(
+          0,
+          6.95,
+          -(LAMP_Z - LAMP_HEAD_Z) / 2,
+        ),
+        flat(2762808),
+        20,
       );
       const lamps = instanced(
-        new THREE.BoxGeometry(1.4, 0.16, 0.5).translate(0, 7, 0),
+        new THREE.BoxGeometry(0.5, 0.16, 0.9).translate(
+          0,
+          6.85,
+          -(LAMP_Z - LAMP_HEAD_Z),
+        ),
         new THREE.MeshBasicMaterial({ color: 16769690 }),
-        120,
+        20,
       );
       const pools = [
         [8, 0.12],
@@ -1021,115 +920,108 @@
         m.position.set(x, y, z);
         return m;
       }
-      function buildCart() {
-        const wire = flat(13618144);
-        const dark = flat(2762808);
+      function buildPine() {
         const g = new THREE.Group();
-        g.add(slab(1, 0.05, 0.7, 0, 0.55, 0, wire));
-        g.add(
-          slab(1, 0.4, 0.05, 0, 0.77, 0.35, wire),
-          slab(1, 0.4, 0.05, 0, 0.77, -0.35, wire),
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.2, 1.6, 5),
+          flat(0x3a2c22),
         );
-        g.add(
-          slab(0.05, 0.4, 0.7, 0.5, 0.77, 0, wire),
-          slab(0.05, 0.4, 0.7, -0.5, 0.77, 0, wire),
-        );
-        g.add(slab(0.9, 0.05, 0.6, 0, 0.22, 0, wire));
-        g.add(slab(0.05, 0.05, 0.8, -0.55, 1.05, 0, dark));
-        g.add(
-          slab(0.05, 0.5, 0.05, -0.55, 0.8, 0.38, dark),
-          slab(0.05, 0.5, 0.05, -0.55, 0.8, -0.38, dark),
-        );
-        const wheel = new THREE.CylinderGeometry(0.09, 0.09, 0.06, 6).rotateX(
-          Math.PI / 2,
-        );
-        for (const x of [-0.4, 0.4]) {
-          for (const z of [-0.28, 0.28]) {
-            const w = new THREE.Mesh(wheel, dark);
-            w.position.set(x, 0.09, z);
-            g.add(w);
-          }
-        }
-        return g;
-      }
-      function buildBags() {
-        const g = new THREE.Group();
-        const cols = [1907495, 2832999, 3104079, 1907495];
-        const spec = [
-          [0, 0.4, 0, 0.55],
-          [0.7, 0.32, 0.3, 0.45],
-          [-0.6, 0.3, -0.3, 0.42],
-          [0.2, 0.28, -0.7, 0.38],
-        ];
-        spec.forEach(([x, y, z, r], j) => {
-          const mat = flat(cols[j]);
-          const bag = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat);
-          bag.position.set(x, y, z);
-          bag.scale.y = 0.8;
-          bag.rotation.y = j * 1.3;
-          const knot = new THREE.Mesh(
-            new THREE.ConeGeometry(0.12, 0.3, 4),
-            mat,
-          );
-          knot.position.set(x, y + r * 0.8 + 0.1, z);
-          g.add(bag, knot);
+        trunk.position.y = 0.8;
+        g.add(trunk);
+        [
+          [1.7, 2.6, 2.2, 0x183224],
+          [1.3, 2.2, 3.7, 0x1d3a2b],
+          [0.85, 1.9, 5, 0x1d3a2b],
+        ].forEach(([r, h, y, c]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), flat(c));
+          cone.position.y = y;
+          g.add(cone);
         });
         return g;
       }
-      function buildCones() {
+      function buildBroadleaf() {
         const g = new THREE.Group();
-        const orange = flat(16020027);
-        const white = flat(15986662);
-        const base = flat(2762808);
-        for (const [x, z] of [
-          [0, 0],
-          [1, 0.6],
-          [-0.9, -0.5],
-          [0.2, 1.1],
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.24, 2.4, 5),
+          flat(0x3a2c22),
+        );
+        trunk.position.y = 1.2;
+        g.add(trunk);
+        for (const [r, x, y, z] of [
+          [1.8, 0, 3.6, 0],
+          [1.2, 0.9, 3, 0.5],
+          [1.1, -0.7, 4.4, -0.4],
         ]) {
-          g.add(slab(0.5, 0.04, 0.5, x, 0.02, z, base));
-          const cone = new THREE.Mesh(
-            new THREE.ConeGeometry(0.2, 0.7, 6),
-            orange,
+          const blob = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(r, 0),
+            flat(0x22402a),
           );
-          cone.position.set(x, 0.39, z);
-          const band = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.13, 0.15, 0.1, 6),
-            white,
-          );
-          band.position.set(x, 0.38, z);
-          g.add(cone, band);
+          blob.position.set(x, y, z);
+          g.add(blob);
         }
         return g;
       }
-      function buildPallets() {
-        const wood = flat(11569512);
-        const dark = flat(9071184);
+      // Farmstead faces the road (-z): house, red barn, silo.
+      function buildFarm() {
         const g = new THREE.Group();
-        g.add(slab(1.2, 0.14, 1, 0, 0.07, 0, dark));
-        g.add(slab(1.2, 0.14, 1, 0.1, 0.21, 0.05, dark));
-        g.add(slab(0.9, 0.7, 0.9, 0.05, 0.63, 0, wood));
-        g.add(slab(0.6, 0.5, 0.6, 0, 1.23, 0.1, flat(10517082)));
+        const roofMat = flat(0x3a3440);
+        g.add(slab(8, 4, 6, 0, 2, 0, flat(0x8d8577)));
+        const houseRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(5.4, 2.4, 4).rotateY(Math.PI / 4),
+          roofMat,
+        );
+        houseRoof.scale.set(1.05, 1, 0.8);
+        houseRoof.position.y = 5.2;
+        g.add(houseRoof);
+        g.add(slab(10, 6, 8, 15, 3, 2, flat(0x6e2a26)));
+        const barnRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(7.2, 3, 4).rotateY(Math.PI / 4),
+          roofMat,
+        );
+        barnRoof.scale.set(1, 1, 0.8);
+        barnRoof.position.set(15, 7.5, 2);
+        g.add(barnRoof);
+        const silo = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.6, 1.6, 11, 8),
+          flat(0x9a9aa2),
+        );
+        silo.position.set(23, 5.5, 4);
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(1.6, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2),
+          flat(0x9a9aa2),
+        );
+        dome.position.set(23, 11, 4);
+        g.add(silo, dome);
         return g;
       }
-      function buildToppledCart() {
-        const inner = buildCart();
-        inner.rotation.x = 1.45;
-        inner.position.y = 0.5;
-        const g = new THREE.Group();
-        g.add(inner);
-        return g;
-      }
-      const clutter = [
-        [buildCart, 0.8],
-        [buildToppledCart, 0.85],
-        [buildBags, 0.95],
-        [buildCones, 0.95],
-        [buildPallets, 0.75],
-      ].map(([build, r]) => ({
-        mesh: instanced(bakeGroup(build()), lotMat, 120),
-        r,
+      // lit windows on the road-facing walls, in farm-local coords
+      const FARM_WINDOWS = [
+        [-2, 2.3, -3.04],
+        [2, 2.3, -3.04],
+        [15, 1.6, -2.04],
+      ];
+      const TREES = [buildPine, buildBroadleaf].map((b) =>
+        instanced(bakeGroup(b()), bakedMat, 1800),
+      );
+      // rows run away from the road, 34 m deep; each 4-chunk parcel gets one crop
+      const CROPS = [
+        { color: 0x2f4a26, h: 1.1, gap: 1.2 },
+        { color: 0x4f4a2c, h: 0.45, gap: 0.9 },
+        { color: 0x352a20, h: 0.18, gap: 0.8 },
+      ].map((c) => ({
+        ...c,
+        mesh: instanced(
+          new THREE.BoxGeometry(0.35, 1, 34).translate(0, 0.5, 17),
+          flat(c.color),
+          Math.ceil(CHUNK / 0.8) * (CHUNK_RANGE * 2 + 1),
+        ),
       }));
+      const farms = instanced(bakeGroup(buildFarm()), bakedMat, 8);
+      const farmWindows = instanced(
+        new THREE.BoxGeometry(1, 0.9, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xffc86b }),
+        8 * FARM_WINDOWS.length,
+      );
       const sky = new THREE.Mesh(
         new THREE.SphereGeometry(600, 24, 12),
         new THREE.ShaderMaterial({
@@ -1195,22 +1087,6 @@
       stars.renderOrder = -9;
       stars.frustumCulled = false;
       scene.add(stars);
-      const hills = new THREE.Group();
-      const hillMats = [986406, 723484, 1249582].map(
-        (c) => new THREE.MeshBasicMaterial({ color: c, fog: false }),
-      );
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + hash(i, 1, 9) * 0.3;
-        const hgt = 28 + hash(i, 2, 9) * 40;
-        const hill = new THREE.Mesh(
-          new THREE.ConeGeometry(34 + hash(i, 3, 9) * 30, hgt, 5 + (i % 2)),
-          hillMats[i % hillMats.length],
-        );
-        hill.position.set(Math.cos(a) * 290, hgt / 2 - 6, Math.sin(a) * 290);
-        hill.rotation.y = hash(i, 4, 9) * 6;
-        hills.add(hill);
-      }
-      scene.add(hills);
       const sun = new THREE.Mesh(
         new THREE.IcosahedronGeometry(20, 1),
         new THREE.MeshBasicMaterial({ color: 13161205, fog: false }),
@@ -1218,123 +1094,110 @@
       scene.add(sun);
       const obstacles = [];
       const dummy = new THREE.Object3D();
-      let parkedCount = 0;
       let lastCi = 1e9;
-      let lastCk = 1e9;
-      function rebuildLot(ci, ck) {
+      const WORLD_MESHES = [
+        dashes,
+        posts,
+        rails,
+        poles,
+        arms,
+        lamps,
+        farms,
+        farmWindows,
+        ...pools,
+        ...TREES,
+        ...CROPS.map((c) => c.mesh),
+      ];
+      const counts = new Map();
+      function put(im, x, y, z, ry = 0, s = 1, sy = s) {
+        const n = counts.get(im) || 0;
+        if (n >= im.instanceMatrix.count) return;
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, ry, 0);
+        dummy.scale.set(s, sy, s);
+        dummy.updateMatrix();
+        im.setMatrixAt(n, dummy.matrix);
+        counts.set(im, n + 1);
+      }
+      const mod = (a, n) => ((a % n) + n) % n;
+      function rebuildWorld(ci) {
         lastCi = ci;
-        lastCk = ck;
-        const counts = VEHICLES.map(() => LOT_COLOURS.map(() => 0));
-        const ccounts = clutter.map(() => 0);
-        let lineN = 0;
-        let shadowN = 0;
-        let poleN = 0;
+        counts.clear();
         obstacles.length = 0;
         polePos.length = 0;
-        for (let k = ck - KR; k <= ck + KR; k++) {
-          for (let r = 0; r < 2; r++) {
-            const zc = k * PERIOD + (r === 0 ? 6.75 : 12.25);
-            const h = r === 0 ? Math.PI / 2 : -Math.PI / 2;
-            const rowId = k * 2 + r;
-            for (let i = ci - IR; i <= ci + IR; i++) {
-              const m = ((i % BLOCK) + BLOCK) % BLOCK;
-              const xc = (i + 0.5) * STALL_W;
-              if (m !== 1) {
-                dummy.position.set(i * STALL_W, 0.03, zc);
-                dummy.rotation.set(0, 0, 0);
-                dummy.updateMatrix();
-                lines.setMatrixAt(lineN++, dummy.matrix);
-              }
-              if (m < 2) continue;
-              if (isPole(i)) {
-                const t = Math.floor(hash(i, rowId, 31) * clutter.length);
-                dummy.position.set(
-                  xc + (hash(i, rowId, 32) - 0.5) * 1,
-                  0.04,
-                  zc + (hash(i, rowId, 33) - 0.5) * 1.6,
-                );
-                dummy.rotation.set(0, hash(i, rowId, 34) * Math.PI * 2, 0);
-                dummy.updateMatrix();
-                clutter[t].mesh.setMatrixAt(ccounts[t]++, dummy.matrix);
+        for (let c = ci - CHUNK_RANGE; c <= ci + CHUNK_RANGE; c++) {
+          const x0 = c * CHUNK;
+          for (let d = 0; d < CHUNK; d += 12)
+            put(dashes, x0 + d + 1.5, 0.08, 0);
+
+          for (let p = 0; p < CHUNK; p += 3) put(posts, x0 + p, 0, FENCE_Z);
+          put(rails, x0 + CHUNK / 2, 0.5, FENCE_Z);
+          put(rails, x0 + CHUNK / 2, 0.9, FENCE_Z);
+          obstacles.push({
+            cx: x0 + CHUNK / 2,
+            cz: FENCE_Z,
+            hx: CHUNK / 2,
+            hz: 0.1,
+            kind: 2,
+          });
+
+          const parcel = Math.floor(c / 4);
+          const crop = CROPS[Math.floor(hash(parcel, 3, 41) * CROPS.length)];
+          // first chunk of each parcel leaves a bare farm track
+          for (let r = mod(c, 4) === 0 ? 4 : 0.6; r < CHUNK; r += crop.gap)
+            put(crop.mesh, x0 + r, 0.02, FENCE_Z + 2, 0, 1, crop.h);
+          if (mod(c, 4) === 1 && hash(parcel, 5, 41) < 0.6) {
+            const fx = x0 + hash(parcel, 6, 41) * 10;
+            const fz = FENCE_Z + 44 + hash(parcel, 7, 41) * 30;
+            const fr = (hash(parcel, 8, 41) - 0.5) * 0.3;
+            const cr = Math.cos(fr);
+            const sr = Math.sin(fr);
+            put(farms, fx, 0, fz, fr);
+            for (const [lx, ly, lz] of FARM_WINDOWS)
+              put(
+                farmWindows,
+                fx + lx * cr + lz * sr,
+                ly,
+                fz - lx * sr + lz * cr,
+                fr,
+              );
+          }
+
+          if (mod(c, LAMP_EVERY) === 0) {
+            const lx = x0 + 4;
+            put(poles, lx, 0, LAMP_Z);
+            put(arms, lx, 0, LAMP_Z);
+            put(lamps, lx, 0, LAMP_Z);
+            pools.forEach((pm) => put(pm, lx, 0.1, LAMP_HEAD_Z));
+            polePos.push({ x: lx, z: LAMP_HEAD_Z });
+            obstacles.push({ cx: lx, cz: LAMP_Z, hx: 0.25, hz: 0.25, kind: 1 });
+          }
+
+          // forest: jittered grid with a ragged edge facing the road
+          for (let i = 0; i < 8; i++) {
+            const col = c * 8 + i;
+            for (let j = 0; j < 14; j++) {
+              const h = hash(col, j, 51);
+              if (j === 0 && h < 0.45) continue;
+              const tx = x0 + i * 3 + hash(col, j, 52) * 2.6;
+              const tz = FOREST_Z - j * 3.4 - hash(col, j, 53) * 3;
+              const s = 0.8 + hash(col, j, 54) * 0.7;
+              put(TREES[h < 0.7 ? 0 : 1], tx, 0, tz, h * 6.28, s);
+              if (j < 3)
                 obstacles.push({
-                  cx: dummy.position.x,
-                  cz: dummy.position.z,
-                  hx: clutter[t].r,
-                  hz: clutter[t].r,
-                  kind: 2,
+                  cx: tx,
+                  cz: tz,
+                  hx: 0.35 * s,
+                  hz: 0.35 * s,
+                  kind: 1,
                 });
-                if (r === 0) {
-                  const pz = k * PERIOD + 9.5;
-                  dummy.position.set(xc, 0, pz);
-                  dummy.rotation.set(0, 0, 0);
-                  dummy.updateMatrix();
-                  poles.setMatrixAt(poleN, dummy.matrix);
-                  lamps.setMatrixAt(poleN, dummy.matrix);
-                  dummy.position.y = 0.07;
-                  dummy.updateMatrix();
-                  pools.forEach((pm) => pm.setMatrixAt(poleN, dummy.matrix));
-                  dummy.position.y = 0;
-                  polePos.push({ x: xc, z: pz });
-                  poleN++;
-                  obstacles.push({
-                    cx: xc,
-                    cz: pz,
-                    hx: 0.25,
-                    hz: 0.25,
-                    kind: 1,
-                  });
-                }
-                continue;
-              }
-              if (isOpen(i, rowId)) continue;
-              const c = Math.floor(hash(i, rowId, 2) * LOT_COLOURS.length);
-              const v = pickVehicle(hash(i, rowId, 6));
-              const spec = VEHICLES[v];
-              if (counts[v][c] >= PARKED_CAP) continue;
-              const dz = (hash(i, rowId, 3) - 0.5) * 0.5;
-              const dx = (hash(i, rowId, 4) - 0.5) * 0.3;
-              const dh = (hash(i, rowId, 5) - 0.5) * 0.08;
-              dummy.position.set(xc + dx, 0.04, zc + dz);
-              dummy.rotation.set(0, h + dh, 0);
-              dummy.updateMatrix();
-              parked[v][c].setMatrixAt(counts[v][c]++, dummy.matrix);
-              dummy.scale.set(spec.len / 4.8, 1, Math.max(spec.wid, 1.8) / 2.3);
-              dummy.updateMatrix();
-              shadows.setMatrixAt(shadowN++, dummy.matrix);
-              dummy.scale.set(1, 1, 1);
-              obstacles.push({
-                cx: xc + dx,
-                cz: zc + dz,
-                hx: Math.max(spec.wid / 2 + 0.05, 1),
-                hz: spec.len / 2 + 0.1,
-                kind: 0,
-              });
             }
           }
         }
-        parkedCount = 0;
-        parked.forEach((row, v) =>
-          row.forEach((im, c) => {
-            im.count = counts[v][c];
-            im.instanceMatrix.needsUpdate = true;
-            parkedCount += counts[v][c];
-          }),
-        );
-        clutter.forEach((c, t) => {
-          c.mesh.count = ccounts[t];
-          c.mesh.instanceMatrix.needsUpdate = true;
-        });
-        lines.count = lineN;
-        lines.instanceMatrix.needsUpdate = true;
-        shadows.count = shadowN;
-        shadows.instanceMatrix.needsUpdate = true;
-        poles.count = lamps.count = poleN;
-        poles.instanceMatrix.needsUpdate = true;
-        lamps.instanceMatrix.needsUpdate = true;
-        pools.forEach((pm) => {
-          pm.count = poleN;
-          pm.instanceMatrix.needsUpdate = true;
-        });
+        for (const im of WORLD_MESHES) {
+          im.count = counts.get(im) || 0;
+          im.instanceMatrix.needsUpdate = true;
+        }
       }
       let hitImpact = 0;
       let hitKind = 0;
@@ -1360,7 +1223,7 @@
         const R = 1;
         const fx = Math.cos(heading);
         const fz = -Math.sin(heading);
-        for (const off of [-1.3, 0, 1.3]) {
+        for (const off of [-1.6, 0, 1.3]) {
           let px = car.position.x + fx * off;
           let pz = car.position.z + fz * off;
           for (const o of obstacles) {
@@ -1518,80 +1381,73 @@
         [14, 3, 2],
       ];
       let lead = null;
-      // Soft FM electric piano (DX7/Rhodes style) with tremolo, echo and reverb.
+      // Warm, simple lead: square + triangle at one pitch, soft lowpass, a little room and echo.
       function leadStart(ctx) {
         const bus = ctx.createGain();
-        bus.gain.value = 0.2;
-        const dry = ctx.createGain();
-        dry.gain.value = 0.8;
-        bus.connect(dry).connect(ctx.destination);
+        bus.gain.value = 0.22;
+        bus.connect(ctx.destination);
         const echo = ctx.createDelay(1);
         echo.delayTime.value = 0.45;
         const fb = ctx.createGain();
-        fb.gain.value = 0.3;
+        fb.gain.value = 0.2;
         const echoTone = ctx.createBiquadFilter();
         echoTone.type = "lowpass";
-        echoTone.frequency.value = 1500;
+        echoTone.frequency.value = 1200;
         const echoSend = ctx.createGain();
-        echoSend.gain.value = 0.5;
+        echoSend.gain.value = 0.15;
         bus.connect(echoSend).connect(echo).connect(echoTone);
         echoTone.connect(fb).connect(echo);
         echoTone.connect(ctx.destination);
-        const rl = ctx.sampleRate * 2.8;
+        const rl = ctx.sampleRate * 1.4;
         const ir = ctx.createBuffer(2, rl, ctx.sampleRate);
         for (let c = 0; c < 2; c++) {
           const d = ir.getChannelData(c);
           for (let i = 0; i < rl; i++)
-            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3);
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 4);
         }
         const verb = ctx.createConvolver();
         verb.buffer = ir;
         const verbSend = ctx.createGain();
-        verbSend.gain.value = 0.55;
+        verbSend.gain.value = 0.15;
         bus.connect(verbSend).connect(verb).connect(ctx.destination);
-        echoTone.connect(verbSend);
-        const trem = ctx.createOscillator();
-        trem.frequency.value = 4.2;
-        const tremAmt = ctx.createGain();
-        tremAmt.gain.value = 0.04;
-        trem.connect(tremAmt).connect(bus.gain);
-        trem.start();
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 900;
+        lp.Q.value = 0.5;
+        const amp = ctx.createGain();
+        amp.gain.value = 0;
+        lp.connect(amp).connect(bus);
+        const vib = ctx.createOscillator();
+        vib.frequency.value = 4.5;
+        const vibAmt = ctx.createGain();
+        vibAmt.gain.value = 0;
+        vib.connect(vibAmt);
+        const voices = [
+          ["square", 0.3],
+          ["triangle", 0.7],
+        ].map(([type, level]) => {
+          const o = ctx.createOscillator();
+          o.type = type;
+          vibAmt.connect(o.detune);
+          const g = ctx.createGain();
+          g.gain.value = level;
+          o.connect(g).connect(lp);
+          return o;
+        });
+        for (const o of [vib, ...voices]) o.start();
         return {
           note(t, midi, dur, beat) {
             // dotted-eighth echo locked to the current tempo
             echo.delayTime.setTargetAtTime(beat * 0.75, t, 0.3);
             const hz = midiHz(midi);
             const end = t + dur;
-            const g = ctx.createGain();
-            g.gain.setValueAtTime(1e-4, t);
-            g.gain.linearRampToValueAtTime(1, t + 0.006);
-            g.gain.setTargetAtTime(0.3, t + 0.006, 0.7);
-            g.gain.setTargetAtTime(1e-4, end, 0.25);
-            const lp = ctx.createBiquadFilter();
-            lp.type = "lowpass";
-            lp.frequency.value = 2600;
-            lp.Q.value = 0.5;
-            lp.connect(g).connect(bus);
-            const carrier = ctx.createOscillator();
-            carrier.frequency.value = hz;
-            const mod = ctx.createOscillator();
-            mod.frequency.value = hz;
-            const idx = ctx.createGain();
-            idx.gain.setValueAtTime(hz * 1.8, t);
-            idx.gain.setTargetAtTime(hz * 0.25, t, 0.3);
-            mod.connect(idx).connect(carrier.frequency);
-            carrier.connect(lp);
-            // short inharmonic tine at the attack
-            const tine = ctx.createOscillator();
-            tine.frequency.value = hz * 7.02;
-            const tg = ctx.createGain();
-            tg.gain.setValueAtTime(0.1, t);
-            tg.gain.setTargetAtTime(1e-4, t, 0.04);
-            tine.connect(tg).connect(lp);
-            for (const o of [carrier, mod, tine]) {
-              o.start(t);
-              o.stop(end + 1.5);
-            }
+            voices.forEach((o) => o.frequency.setTargetAtTime(hz, t, 0.01));
+            amp.gain.setTargetAtTime(0.7, t, 0.03);
+            amp.gain.setTargetAtTime(0, end, 0.1);
+            lp.frequency.setTargetAtTime(1200, t, 0.03);
+            lp.frequency.setTargetAtTime(900, t + 0.1, 0.3);
+            vibAmt.gain.setTargetAtTime(0, t, 0.02);
+            vibAmt.gain.setTargetAtTime(4, t + 0.35, 0.3);
           },
         };
       }
@@ -2151,7 +2007,7 @@
       }
       let camYaw = Math.PI;
       let camPitch = 0.28;
-      const LOOK_PITCH = -0.12;
+      const LOOK_PITCH = -0.03;
       let lookYaw = 0;
       let lookPitch = LOOK_PITCH;
       let sway = 0;
@@ -2163,7 +2019,7 @@
       canvas.addEventListener("pointermove", (e) => {
         if (!dragging) return;
         if (firstPerson) {
-          lookYaw = clamp(lookYaw - e.movementX * 5e-3, -2.4, 2.4);
+          lookYaw = clamp(lookYaw - e.movementX * 5e-3, -2.9, 2.9);
           lookPitch = clamp(lookPitch - e.movementY * 4e-3, -0.8, 0.6);
           return;
         }
@@ -2193,9 +2049,8 @@
         heading += (speed / WHEELBASE) * Math.tan(steer) * dt;
         car.position.x += Math.cos(heading) * speed * dt;
         car.position.z -= Math.sin(heading) * speed * dt;
-        const ci = Math.floor(car.position.x / STALL_W);
-        const ck = Math.floor(car.position.z / PERIOD);
-        if (ci !== lastCi || ck !== lastCk) rebuildLot(ci, ck);
+        const ci = Math.floor(car.position.x / CHUNK);
+        if (ci !== lastCi) rebuildWorld(ci);
         hitImpact = 0;
         collide(dt);
         if (hitImpact > 1.2) crash(hitImpact, hitKind);
@@ -2211,6 +2066,14 @@
             lookYaw -= lookYaw * Math.min(1, dt * 2);
             lookPitch += (LOOK_PITCH - lookPitch) * Math.min(1, dt * 2);
           }
+          // turning past ~60deg leans the head toward the cabin centre to see around the seat
+          const back = clamp((Math.abs(lookYaw) - 1.0) / 1.6, 0, 1);
+          const lean = back * back * (3 - 2 * back);
+          head.position.set(
+            EYE.x + lean * 0.08,
+            EYE.y + lean * 0.14,
+            EYE.z + lean * 0.36,
+          );
           head.rotation.set(lookPitch, -Math.PI / 2 + lookYaw, 0, "YXZ");
           car.updateMatrixWorld();
           head.getWorldPosition(camera.position);
@@ -2234,10 +2097,10 @@
       }
       function followWorld() {
         ground.position.set(car.position.x, 0, car.position.z);
+        road.position.x = car.position.x;
         const cp = camera.position;
         sky.position.copy(cp);
         stars.position.copy(cp);
-        hills.position.set(cp.x, 0, cp.z);
         sun.position.set(cp.x - 330, 110, cp.z - 260);
         const cx = car.position.x;
         const cz = car.position.z;
@@ -2256,7 +2119,7 @@
               1,
             );
             l.position.set(n.q.x, 6.6, n.q.z);
-            l.intensity = 2.8 * f * f * (3 - 2 * f);
+            l.intensity = 3.2 * f * f * (3 - 2 * f);
           } else {
             l.intensity = 0;
           }
