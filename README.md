@@ -1,10 +1,10 @@
 # Lofi Coupe
 
-A low-poly car driving through an endless night-time parking lot, with a lofi soundtrack that reacts to how you drive. The whole thing is a single self-contained page: [drive.html](drive.html).
+A low-poly car driving through an endless night-time parking lot, with a lofi soundtrack that reacts to how you drive. The whole thing is a single self-contained page: [index.html](index.html).
 
 ## Running
 
-Open `drive.html` in a browser. It loads three.js (r128) and Google Fonts from CDNs, so it needs a network connection. Audio starts after the first click or tap.
+Open `index.html` in a browser. It loads three.js (r128) and Google Fonts from CDNs, so it needs a network connection. Audio starts after the first click or tap.
 
 ## Controls
 
@@ -25,7 +25,7 @@ Everything is synthesized live with the Web Audio API.
 - **Beat**: Driving forward plays a kick and a bass pulse on the chord's root note. The tempo goes from 58 to 92 BPM as you speed up. Reversing switches to a hi-hat pattern.
 - **Horn**: A trumpet-like synth that plays the next note of an up-and-down arpeggio over the current chord.
 
-The progression is the `CHORDS` array in `drive.html`. Each entry is a chord name plus five MIDI notes, lowest first:
+The progression is the `CHORDS` array in `index.html`. Each entry is a chord name plus five MIDI notes, lowest first:
 
 | Chord | Notes           |
 | ----- | --------------- |
