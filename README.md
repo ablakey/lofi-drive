@@ -8,14 +8,14 @@ Open `drive.html` in a browser. It loads three.js (r128) and Google Fonts from C
 
 ## Controls
 
-| Action        | Keyboard          | Touch    |
-| ------------- | ----------------- | -------- |
-| Accelerate    | W / Up            | GAS      |
-| Brake/reverse | S / Down          | BRAKE    |
+| Action        | Keyboard           | Touch       |
+| ------------- | ------------------ | ----------- |
+| Accelerate    | W / Up             | GAS         |
+| Brake/reverse | S / Down           | BRAKE       |
 | Steer         | A, D / Left, Right | LEFT, RIGHT |
-| Horn          | Space             | HORN     |
-| Lights        | L                 | LIGHTS   |
-| Look around   | Drag              | Drag     |
+| Horn          | Space              | HORN        |
+| Lights        | L                  | LIGHTS      |
+| Look around   | Drag               | Drag        |
 
 ## Music
 
@@ -27,17 +27,17 @@ Everything is synthesized live with the Web Audio API.
 
 The progression is the `CHORDS` array in `drive.html`. Each entry is a chord name plus five MIDI notes, lowest first:
 
-| Chord | Notes              |
-| ----- | ------------------ |
-| G     | G2 G3 D4 G4 B4     |
-| Gmaj7 | G2 G3 D4 F#4 B4    |
-| G7    | G2 G3 D4 F4 B4     |
-| C     | C3 G3 C4 E4 C5     |
-| Cm    | C3 G3 C4 Eb4 C5    |
-| G     | G2 G3 B3 D4 D5     |
-| Em7   | E2 G3 B3 E4 D5     |
-| A7    | A2 A3 E4 G4 C#5    |
-| Am7   | A2 A3 E4 G4 C5     |
-| D7    | D3 A3 D4 F#4 C5    |
+| Chord | Notes           |
+| ----- | --------------- |
+| G     | G2 G3 D4 G4 B4  |
+| Gmaj7 | G2 G3 D4 F#4 B4 |
+| G7    | G2 G3 D4 F4 B4  |
+| C     | C3 G3 C4 E4 C5  |
+| Cm    | C3 G3 C4 Eb4 C5 |
+| G     | G2 G3 B3 D4 D5  |
+| Em7   | E2 G3 B3 E4 D5  |
+| A7    | A2 A3 E4 G4 C#5 |
+| Am7   | A2 A3 E4 G4 C5  |
+| D7    | D3 A3 D4 F#4 C5 |
 
 The pad plays all five notes, the bass plays the first (lowest) note, and the horn arpeggiates the upper four notes one octave higher.
