@@ -1,4 +1,4 @@
-# Lofi Coupe
+# Lofi Drive
 
 A low-poly car driving through an endless night-time parking lot, with a lofi soundtrack that reacts to how you drive. The whole thing is a single self-contained page: [index.html](index.html).
 
