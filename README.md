@@ -1,10 +1,29 @@
 # Lofi Drive
 
-A low-poly car driving through an endless night-time parking lot, with a lofi soundtrack that reacts to how you drive. The whole thing is a single self-contained page: [index.html](index.html).
+A low-poly car driving through an endless night-time parking lot, with a lofi soundtrack that reacts to how you drive. It's a TypeScript + [three.js](https://threejs.org) (r128) project built with [Vite](https://vite.dev); the source is in [src/](src/).
 
 ## Running
 
-Open `index.html` in a browser. It loads three.js (r128) and Google Fonts from CDNs, so it needs a network connection. Audio starts after the first click or tap.
+```sh
+npm install
+npm run dev       # dev server with hot reload
+npm run build     # typecheck and build to dist/
+npm run preview   # serve the built dist/
+```
+
+Google Fonts load from a CDN, so the page needs a network connection. Audio starts after the first click or tap.
+
+## Layout
+
+- `src/main.ts`: frame loop
+- `src/scene.ts`: renderer, camera, global lights
+- `src/vehicle.ts`: driving physics and collisions
+- `src/view.ts`: first-person/chase camera, FOV, drag-to-look
+- `src/controls.ts`, `src/toggles.ts`: keyboard/touch input, lights and static buttons
+- `src/debugView.ts`: music timeline overlay
+- `src/car/`: car body and cockpit models
+- `src/world/`: road, fields, forest, farms, sky, chunked world streaming
+- `src/audio/`: Web Audio synths, chords, beat scheduler, crash sounds
 
 ## Controls
 
@@ -25,7 +44,7 @@ Everything is synthesized live with the Web Audio API.
 - **Beat**: Driving forward plays a kick and a bass pulse on the chord's root note. The tempo goes from 58 to 92 BPM as you speed up. Reversing switches to a hi-hat pattern.
 - **Horn**: A trumpet-like synth that plays the next note of an up-and-down arpeggio over the current chord.
 
-The progression is the `CHORDS` array in `index.html`. Each entry is a chord name plus five MIDI notes, lowest first:
+The progression is the `CHORDS` array in [src/audio/chords.ts](src/audio/chords.ts). Each entry is a chord name plus five MIDI notes, lowest first:
 
 | Chord | Notes           |
 | ----- | --------------- |
