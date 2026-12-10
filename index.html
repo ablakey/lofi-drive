@@ -18,35 +18,28 @@
       aria-label="A low-poly car driving at night down a highway between farm fields and a forest. Drag to look around."
     ></canvas>
 
-    <p class="hint" id="hint">
-      WASD or arrows to drive, S or down to brake, L for lights, R for static, T for timeline, V for view. Drag to look
-      around.
-    </p>
+    <p class="hint" id="hint">L for lights, R for static, B for bass, M for melody, V for view. Drag to look around.</p>
     <label id="fov-ctl">
       FOV
       <input id="fov" type="range" min="40" max="120" step="1" />
       <span id="fov-val"></span>
     </label>
-    <button id="btn-debug" aria-pressed="false" aria-label="Timeline debug">TIMELINE</button>
-    <canvas id="debug" hidden></canvas>
 
     <div class="pad" id="pad">
       <div class="grp stack">
-        <button id="btn-static" class="wide" aria-label="Radio static" aria-pressed="true">STATIC</button>
-        <div class="row">
-          <button id="btn-left" aria-label="Steer left">LEFT</button>
-          <button id="btn-right" aria-label="Steer right">RIGHT</button>
-        </div>
-      </div>
-      <div class="grp stack">
-        <button id="btn-lights" class="wide" aria-label="Headlights" aria-pressed="false">
+        <button id="btn-lights" class="wide" aria-label="Headlights" aria-pressed="true">
           LIGHTS <small id="chord"></small>
         </button>
         <div class="row">
-          <button id="btn-brake" aria-label="Brake">BRAKE</button>
-          <button id="btn-gas" aria-label="Accelerate">GAS</button>
+          <button id="btn-static" aria-label="Radio static" aria-pressed="false">STATIC</button>
+          <button id="btn-bass" aria-label="Bass beats" aria-pressed="true">BASS</button>
+          <button id="btn-melody" aria-label="Melody" aria-pressed="true">MELODY</button>
         </div>
       </div>
+    </div>
+
+    <div id="splash">
+      <button id="btn-start" autofocus>START DRIVE</button>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

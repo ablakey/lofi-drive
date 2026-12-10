@@ -1,26 +1,31 @@
+import { currentChord, currentChordCount, voicesAt } from "./chords";
 import { actx } from "./context";
 import { padStart, type PadVoice } from "./pad";
 import { staticStart, type StaticVoice } from "./static";
 
-export let padVoice: PadVoice | null = null;
+let padVoice: PadVoice | null = null;
 let staticVoice: StaticVoice | null = null;
-export let staticOn = true;
+let staticHeard = false;
+export let staticOn = false;
 
 export function setStaticOn(on: boolean) {
   staticOn = on;
-  if (staticVoice) staticVoice.setOn(on);
 }
 
-// Starts/stops the continuous voices: pad follows the headlights, static starts once audio runs.
-export function updateVoices(lightsOn: boolean, chord: number) {
-  if (lightsOn && !padVoice) padVoice = padStart();
-  else if (!lightsOn && padVoice) {
+// Starts/stops the continuous voices to match the arrangement, the headlights and the static button.
+export function updateVoices(lightsOn: boolean) {
+  const voices = voicesAt(currentChordCount());
+  const padWanted = lightsOn && voices.includes("pad");
+  if (padWanted && !padVoice) padVoice = padStart();
+  else if (!padWanted && padVoice) {
     padVoice.stop();
     padVoice = null;
   }
-  if (padVoice) padVoice.retune(chord);
-  if (!staticVoice && actx && actx.state === "running") {
-    staticVoice = staticStart(actx);
-    staticVoice.setOn(staticOn);
+  if (padVoice) padVoice.retune(currentChord());
+  if (!staticVoice && actx && actx.state === "running") staticVoice = staticStart(actx);
+  const staticWanted = staticOn && voices.includes("static");
+  if (staticVoice && staticWanted !== staticHeard) {
+    staticHeard = staticWanted;
+    staticVoice.setOn(staticWanted);
   }
 }

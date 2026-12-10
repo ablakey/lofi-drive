@@ -245,5 +245,5 @@ export function buildCockpit(bodyMat: THREE.Material) {
     rx.fillText(text, 3, rc.height / 2 + 1);
     radioTex.needsUpdate = true;
   }
-  return { group: g, wheel, tach, speedo, freshener, setRadio };
+  return { group: g, tach, speedo, setRadio };
 }

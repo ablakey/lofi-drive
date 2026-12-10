@@ -54,7 +54,6 @@ function buildCar(body: THREE.Material) {
   const tyreMat = flat(1841959);
   const hubMat = flat(15328754);
   const spinners: THREE.Group[] = [];
-  const steerers: THREE.Group[] = [];
   for (const wx of [1.4, -1.4]) {
     for (const wz of [-0.95, 0.95]) {
       const pivot = new THREE.Group();
@@ -64,7 +63,6 @@ function buildCar(body: THREE.Material) {
       pivot.add(spin);
       car.add(pivot);
       spinners.push(spin);
-      if (wx > 0) steerers.push(pivot);
     }
   }
   const shadow = new THREE.Mesh(
@@ -77,11 +75,11 @@ function buildCar(body: THREE.Material) {
   );
   shadow.position.set(-0.2, 0.04, 0);
   car.add(shadow);
-  return { car, spinners, steerers, lower };
+  return { car, spinners, lower };
 }
 
 const bodyMat = flat("#34507a");
-export const { car, spinners, steerers, lower } = buildCar(bodyMat);
+export const { car, spinners, lower } = buildCar(bodyMat);
 car.position.set(0, 0.06, LANE_W / 2);
 scene.add(car);
 

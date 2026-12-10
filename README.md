@@ -11,40 +11,38 @@ npm run build     # typecheck and build to dist/
 npm run preview   # serve the built dist/
 ```
 
-Google Fonts load from a CDN, so the page needs a network connection. Audio starts after the first click or tap.
+Google Fonts load from a CDN, so the page needs a network connection. Press START DRIVE to begin; the car and music start together.
 
 ## Layout
 
-- `src/main.ts`: frame loop
+- `src/main.ts`: frame loop, start screen, car motion
 - `src/scene.ts`: renderer, camera, global lights
-- `src/vehicle.ts`: driving physics and collisions
 - `src/view.ts`: first-person/chase camera, FOV, drag-to-look
-- `src/controls.ts`, `src/toggles.ts`: keyboard/touch input, lights and static buttons
-- `src/debugView.ts`: music timeline overlay
+- `src/toggles.ts`: lights, static, bass and melody buttons
 - `src/car/`: car body and cockpit models
 - `src/world/`: road, fields, forest, farms, sky, chunked world streaming
-- `src/audio/`: Web Audio synths, chords, beat scheduler, crash sounds
+- `src/config.ts`: the song: tempo, chords, melody and the arrangement timeline
+- `src/audio/`: Web Audio synths, chord clock, beat scheduler
 
 ## Controls
 
-| Action        | Keyboard           | Touch       |
-| ------------- | ------------------ | ----------- |
-| Accelerate    | W / Up             | GAS         |
-| Brake/reverse | S / Down           | BRAKE       |
-| Steer         | A, D / Left, Right | LEFT, RIGHT |
-| Horn          | Space              | HORN        |
-| Lights        | L                  | LIGHTS      |
-| Look around   | Drag               | Drag        |
+| Action      | Keyboard | Touch  |
+| ----------- | -------- | ------ |
+| Bass beats  | B        | BASS   |
+| Melody      | M        | MELODY |
+| Static      | R        | STATIC |
+| Lights      | L        | LIGHTS |
+| View        | V        |        |
+| Look around | Drag     | Drag   |
 
 ## Music
 
-Everything is synthesized live with the Web Audio API.
+Everything is synthesized live with the Web Audio API. [src/config.ts](src/config.ts) defines the tempo, chords, melody and the `ARRANGEMENT` timeline, a looping list of sections that each say which voices play for how many chords.
 
 - **Lights pad**: While the headlights are on, a detuned sawtooth pad plays a looping 10-chord progression (6 seconds per chord). The LIGHTS button shows the current chord name.
-- **Beat**: Driving forward plays a kick and a bass pulse on the chord's root note. The tempo goes from 58 to 92 BPM as you speed up. Reversing switches to a hi-hat pattern.
-- **Horn**: A trumpet-like synth that plays the next note of an up-and-down arpeggio over the current chord.
+- **Beat**: The car drives forward at a fixed speed with a 92 BPM kick and a bass pulse on the chord's root note (BASS toggles it) plus a lead melody (MELODY toggles it). Street lamps are spaced so one passes on every chord change.
 
-The progression is the `CHORDS` array in [src/audio/chords.ts](src/audio/chords.ts). Each entry is a chord name plus five MIDI notes, lowest first:
+The progression is the `CHORDS` array in [src/config.ts](src/config.ts). Each entry is a chord name plus five MIDI notes, lowest first:
 
 | Chord | Notes           |
 | ----- | --------------- |
@@ -59,4 +57,4 @@ The progression is the `CHORDS` array in [src/audio/chords.ts](src/audio/chords.
 | Am7   | A2 A3 E4 G4 C5  |
 | D7    | D3 A3 D4 F#4 C5 |
 
-The pad plays all five notes, the bass plays the first (lowest) note, and the horn arpeggiates the upper four notes one octave higher.
+The pad plays all five notes and the bass plays the first (lowest) note.

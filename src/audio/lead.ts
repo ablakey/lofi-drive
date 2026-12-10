@@ -1,19 +1,5 @@
 import { midiHz } from "./chords";
 
-// [eighth within chord (0-15), index into chord notes, length in eighths]; placeholder melody
-export const LEAD_PHRASE: [number, number, number][] = [
-  [0, 4, 2],
-  [2, 3, 1],
-  [3, 2, 1],
-  [4, 3, 2],
-  [6, 4, 2],
-  [8, 3, 1],
-  [9, 2, 1],
-  [10, 1, 2],
-  [12, 2, 2],
-  [14, 3, 2],
-];
-
 export type LeadVoice = ReturnType<typeof leadStart>;
 
 // Warm, simple lead: square + triangle at one pitch, soft lowpass, a little room and echo.

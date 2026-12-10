@@ -1,49 +1,48 @@
 import "./style.css";
 import { updateBeat } from "./audio/beat";
-import { CHORDS, currentChord } from "./audio/chords";
-import { debugOn } from "./audio/debugLog";
+import { currentChord } from "./audio/chords";
+import { actx, audio } from "./audio/context";
 import { updateVoices } from "./audio/voices";
-import { car, cockpit } from "./car/car";
-import { TOP_SPEED, WHEELBASE } from "./constants";
-import { drawDebug } from "./debugView";
+import { car, cockpit, spinners } from "./car/car";
+import { CHORDS } from "./config";
+import { TOP_SPEED } from "./constants";
 import { camera, renderer, scene } from "./scene";
 import { lightsOn } from "./toggles";
-import { clamp } from "./util";
-import { step, vehicle } from "./vehicle";
-import { firstPerson, updateCamera } from "./view";
-import { followWorld } from "./world/world";
+import { updateCamera } from "./view";
+import { followWorld, updateChunks } from "./world/world";
 
 const chordEl = document.getElementById("chord")!;
+const splash = document.getElementById("splash")!;
+document.getElementById("btn-start")!.addEventListener("click", () => {
+  audio();
+  splash.hidden = true;
+});
 let shownChord = -1;
-let sway = 0;
 
-function updateCockpit(dt: number) {
-  const { speed, steer } = vehicle;
-  const sp = clamp(Math.abs(speed) / TOP_SPEED, 0, 1);
-  cockpit.wheel.rotation.z = steer * 4;
-  cockpit.speedo.rotation.z = 2.36 - sp * 4.71;
-  const rpm = Math.abs(speed) < 0.3 ? 0.12 : 0.2 + 0.6 * ((sp * 3.5) % 1);
-  cockpit.tach.rotation.z += (2.36 - rpm * 4.71 - cockpit.tach.rotation.z) * Math.min(1, dt * 6);
-  const lateral = (speed * speed * Math.tan(steer)) / WHEELBASE;
-  sway += (clamp(lateral * 0.05, -0.6, 0.6) - sway) * Math.min(1, dt * 3);
-  cockpit.freshener.rotation.x = -sway;
+cockpit.speedo.rotation.z = 2.36 - 4.71;
+cockpit.tach.rotation.z = 2.36 - 0.5 * 4.71;
+
+function drive(dt: number) {
+  car.position.x += TOP_SPEED * dt;
+  const spin = (TOP_SPEED / 0.42) * dt;
+  spinners.forEach((s) => (s.rotation.z -= spin));
 }
 
 let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1e3);
   last = now;
-  step(dt);
-  updateBeat(vehicle.speed);
+  // Hold the car until audio runs so the first chord starts beside the first lamp.
+  if (actx?.state === "running") drive(dt);
+  updateChunks(car.position.x);
+  updateBeat();
   const chord = currentChord();
-  updateVoices(lightsOn, chord);
+  updateVoices(lightsOn);
   if (chord !== shownChord) {
     shownChord = chord;
     chordEl.textContent = CHORDS[chord].name;
     cockpit.setRadio(`88.1 ${CHORDS[chord].name}`);
   }
-  if (firstPerson) updateCockpit(dt);
-  if (debugOn) drawDebug();
   updateCamera(dt);
   followWorld(car.position, camera.position);
   renderer.render(scene, camera);

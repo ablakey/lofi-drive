@@ -3,7 +3,6 @@ import { car, cockpit, lower } from "./car/car";
 import { EYE } from "./car/cockpit";
 import { camera, canvas } from "./scene";
 import { angleDiff, clamp } from "./util";
-import { vehicle } from "./vehicle";
 
 const head = new THREE.Object3D();
 head.position.copy(EYE);
@@ -12,7 +11,7 @@ const dashLight = new THREE.PointLight(0xffb070, 0, 1.4, 2);
 dashLight.position.set(0.2, 1.15, -0.25);
 car.add(dashLight);
 
-export let firstPerson = true;
+let firstPerson = true;
 const FP_VFOV = 85;
 // with FP_VFOV, gives V85/H60 at 422x675 (the tuned reference size)
 const FP_MIN_HFOV = 59;
@@ -100,7 +99,7 @@ export function updateCamera(dt: number) {
     return;
   }
   if (!dragging) {
-    camYaw += angleDiff(camYaw, vehicle.heading + Math.PI) * Math.min(1, dt * 2.2);
+    camYaw += angleDiff(camYaw, Math.PI) * Math.min(1, dt * 2.2);
     camPitch += (0.3 - camPitch) * Math.min(1, dt * 1.5);
   }
   const horiz = Math.cos(camPitch) * camDist;

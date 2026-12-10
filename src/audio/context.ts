@@ -1,7 +1,7 @@
 export let actx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 
-// Browsers only allow audio after a user gesture, so this is called from input handlers.
+// Browsers only allow audio after a user gesture, so this is called from the start button.
 export function audio() {
   try {
     if (!actx) {
@@ -18,7 +18,6 @@ export function audio() {
   }
   return actx;
 }
-window.addEventListener("pointerdown", audio);
 
 export function noiseHit(
   ctx: AudioContext,

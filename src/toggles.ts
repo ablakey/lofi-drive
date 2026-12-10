@@ -1,4 +1,4 @@
-import { audio } from "./audio/context";
+import { bassOn, melodyOn, setBassOn, setMelodyOn } from "./audio/beat";
 import { setStaticOn, staticOn } from "./audio/voices";
 import { HEAD_INTENSITY, headlights } from "./car/car";
 
@@ -13,10 +13,9 @@ function setLights(on: boolean) {
 lightsBtn.addEventListener("click", () => setLights(!lightsOn));
 window.addEventListener("keydown", (e) => {
   if (e.code !== "KeyL" || e.repeat) return;
-  audio();
   setLights(!lightsOn);
 });
-setLights(false);
+setLights(true);
 
 const staticBtn = document.getElementById("btn-static")!;
 
@@ -27,6 +26,29 @@ function setStatic(on: boolean) {
 staticBtn.addEventListener("click", () => setStatic(!staticOn));
 window.addEventListener("keydown", (e) => {
   if (e.code !== "KeyR" || e.repeat) return;
-  audio();
   setStatic(!staticOn);
+});
+
+const bassBtn = document.getElementById("btn-bass")!;
+
+function setBass(on: boolean) {
+  setBassOn(on);
+  bassBtn.setAttribute("aria-pressed", String(on));
+}
+bassBtn.addEventListener("click", () => setBass(!bassOn));
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "KeyB" || e.repeat) return;
+  setBass(!bassOn);
+});
+
+const melodyBtn = document.getElementById("btn-melody")!;
+
+function setMelody(on: boolean) {
+  setMelodyOn(on);
+  melodyBtn.setAttribute("aria-pressed", String(on));
+}
+melodyBtn.addEventListener("click", () => setMelody(!melodyOn));
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "KeyM" || e.repeat) return;
+  setMelody(!melodyOn);
 });

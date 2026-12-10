@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { CHUNK, CHUNK_RANGE, FENCE_Z, FOREST_Z, LAMP_EVERY, LAMP_HEAD_Z, LAMP_Z, LANE_W, SHOULDER } from "../constants";
+import { BEATS_PER_CHORD, BPM } from "../config";
+import { CHUNK, CHUNK_RANGE, FENCE_Z, FOREST_Z, LAMP_HEAD_Z, LAMP_Z, LANE_W, SHOULDER, TOP_SPEED } from "../constants";
 import { flat } from "../materials";
 import { scene } from "../scene";
 import { clamp, hash, mod } from "../util";
@@ -7,19 +8,12 @@ import { bakeGroup } from "./bake";
 import { FARM_WINDOWS, buildBroadleaf, buildFarm, buildPine } from "./props";
 import { followSky } from "./sky";
 
-export type Obstacle = {
-  cx: number;
-  cz: number;
-  hx: number;
-  hz: number;
-  kind: number;
-};
-
-export const obstacles: Obstacle[] = [];
 const polePos: { x: number; z: number }[] = [];
 
 const LAMP_FULL = 24;
 const LAMP_OFF = 50;
+// Distance covered in one chord at full speed, so a lamp passes on every chord change.
+const LAMP_SPACING = (TOP_SPEED * BEATS_PER_CHORD * 60) / BPM;
 const poleLights = [0, 1, 2, 3, 4, 5].map(() => {
   const l = new THREE.PointLight(16762992, 0, 30, 1.5);
   scene.add(l);
@@ -140,7 +134,6 @@ function put(im: THREE.InstancedMesh, x: number, y: number, z: number, ry = 0, s
 
 function rebuildWorld(ci: number) {
   counts.clear();
-  obstacles.length = 0;
   polePos.length = 0;
   for (let c = ci - CHUNK_RANGE; c <= ci + CHUNK_RANGE; c++) {
     const x0 = c * CHUNK;
@@ -149,13 +142,6 @@ function rebuildWorld(ci: number) {
     for (let p = 0; p < CHUNK; p += 3) put(posts, x0 + p, 0, FENCE_Z);
     put(rails, x0 + CHUNK / 2, 0.5, FENCE_Z);
     put(rails, x0 + CHUNK / 2, 0.9, FENCE_Z);
-    obstacles.push({
-      cx: x0 + CHUNK / 2,
-      cz: FENCE_Z,
-      hx: CHUNK / 2,
-      hz: 0.1,
-      kind: 2,
-    });
 
     const parcel = Math.floor(c / 4);
     const crop = CROPS[Math.floor(hash(parcel, 3, 41) * CROPS.length)];
@@ -172,14 +158,12 @@ function rebuildWorld(ci: number) {
       for (const [lx, ly, lz] of FARM_WINDOWS) put(farmWindows, fx + lx * cr + lz * sr, ly, fz - lx * sr + lz * cr, fr);
     }
 
-    if (mod(c, LAMP_EVERY) === 0) {
-      const lx = x0 + 4;
+    for (let lx = Math.ceil(x0 / LAMP_SPACING) * LAMP_SPACING; lx < x0 + CHUNK; lx += LAMP_SPACING) {
       put(poles, lx, 0, LAMP_Z);
       put(arms, lx, 0, LAMP_Z);
       put(lamps, lx, 0, LAMP_Z);
       pools.forEach((pm) => put(pm, lx, 0.1, LAMP_HEAD_Z));
       polePos.push({ x: lx, z: LAMP_HEAD_Z });
-      obstacles.push({ cx: lx, cz: LAMP_Z, hx: 0.25, hz: 0.25, kind: 1 });
     }
 
     // forest: jittered grid with a ragged edge facing the road
@@ -192,14 +176,6 @@ function rebuildWorld(ci: number) {
         const tz = FOREST_Z - j * 3.4 - hash(col, j, 53) * 3;
         const s = 0.8 + hash(col, j, 54) * 0.7;
         put(TREES[h < 0.7 ? 0 : 1], tx, 0, tz, h * 6.28, s);
-        if (j < 3)
-          obstacles.push({
-            cx: tx,
-            cz: tz,
-            hx: 0.35 * s,
-            hz: 0.35 * s,
-            kind: 1,
-          });
       }
     }
   }

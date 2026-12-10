@@ -1,4 +1,5 @@
-import { CHORDS, currentChord, midiHz } from "./chords";
+import { CHORDS } from "../config";
+import { currentChord, midiHz } from "./chords";
 import { actx } from "./context";
 
 export type PadVoice = NonNullable<ReturnType<typeof padStart>>;
