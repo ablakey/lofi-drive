@@ -17,8 +17,8 @@ Google Fonts load from a CDN, so the page needs a network connection. Press STAR
 
 - `src/main.ts`: frame loop, start screen, car motion
 - `src/scene.ts`: renderer, camera, global lights
-- `src/view.ts`: first-person/chase camera, FOV, drag-to-look
-- `src/toggles.ts`: lights, static, bass and melody buttons
+- `src/view.ts`: first-person/chase camera, drag-to-look
+- `src/toggles.ts`: debug mode and the pad, static, bass and melody buttons
 - `src/car/`: car body and cockpit models
 - `src/world/`: road, fields, forest, farms, sky, chunked world streaming
 - `src/config.ts`: the song: tempo, chords, melody and the arrangement timeline
@@ -31,7 +31,8 @@ Google Fonts load from a CDN, so the page needs a network connection. Press STAR
 | Bass beats  | B        | BASS   |
 | Melody      | M        | MELODY |
 | Static      | R        | STATIC |
-| Lights      | L        | LIGHTS |
+| Debug mode  | D        |        |
+| Pad         | P        | PAD    |
 | View        | V        |        |
 | Look around | Drag     | Drag   |
 
@@ -39,8 +40,8 @@ Google Fonts load from a CDN, so the page needs a network connection. Press STAR
 
 Everything is synthesized live with the Web Audio API. [src/config.ts](src/config.ts) defines the tempo, chords, melody and the `ARRANGEMENT` timeline, a looping list of sections that each say which voices play for how many chords.
 
-- **Lights pad**: While the headlights are on, a detuned sawtooth pad plays a looping 10-chord progression (6 seconds per chord). The LIGHTS button shows the current chord name.
-- **Beat**: The car drives forward at a fixed speed with a 92 BPM kick and a bass pulse on the chord's root note (BASS toggles it) plus a lead melody (MELODY toggles it). Street lamps are spaced so one passes on every chord change.
+- **Pad**: The song is 2 chords of radio static, then 10 chords of pad alone (one pass through the progression), then 10 chords of pad plus melody, and it repeats. Each pad chord has a street lamp standing just past where it begins, so lamps appear ahead of the sound. Debug mode ignores this timeline; the PAD button toggles the pad and shows the current chord name.
+- **Beat**: A kick and a bass pulse on the chord's root note (BASS toggles it) and a lead melody (MELODY toggles it) are available in debug mode only for now. The car drives at a fixed speed, one chord per lamp spacing.
 
 The progression is the `CHORDS` array in [src/config.ts](src/config.ts). Each entry is a chord name plus five MIDI notes, lowest first:
 

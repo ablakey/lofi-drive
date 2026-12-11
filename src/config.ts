@@ -32,18 +32,18 @@ export const LEAD_PHRASE: [number, number, number][] = [
   [14, 3, 2],
 ];
 
-// pad: chord bed (needs headlights on). kick/bass: on/off-beat low end (BASS button). lead: melody (MELODY button).
-// static: radio noise (STATIC button). A voice sounds only when its section lists it and its button is on.
+// pad: chord bed (PAD button). kick/bass: on/off-beat low end (BASS button). lead: melody (MELODY button).
+// static: radio noise (STATIC button). Voices follow the sections that list them; in debug mode the buttons decide instead.
 export type Voice = "pad" | "kick" | "bass" | "lead" | "static";
 
 // Each section lasts `chords` chord changes. The whole arrangement loops, independent of the progression's length.
+// A streetlight stands at every chord change where the pad plays, so lamps appear ahead of the sound.
+export const INTRO_CHORDS = 2;
 export const ARRANGEMENT: { chords: number; voices: Voice[] }[] = [
-  // intro
-  { chords: 2, voices: ["pad", "static"] },
-  // groove
-  { chords: 8, voices: ["pad", "kick", "bass", "static"] },
-  // full band
-  { chords: 8, voices: ["pad", "kick", "bass", "lead", "static"] },
-  // breakdown
-  { chords: 2, voices: ["pad", "lead", "static"] },
+  // radio static before the pad
+  { chords: INTRO_CHORDS, voices: ["static"] },
+  // pad alone, one pass through the progression
+  { chords: CHORDS.length, voices: ["pad"] },
+  // pad plus melody, a second pass through the progression
+  { chords: CHORDS.length, voices: ["pad", "lead"] },
 ];

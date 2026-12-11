@@ -1,4 +1,5 @@
-import { ARRANGEMENT, BEATS_PER_CHORD, CHORDS, type Voice } from "../config";
+import { ARRANGEMENT, BEATS_PER_CHORD, CHORDS, INTRO_CHORDS, type Voice } from "../config";
+import { mod } from "../util";
 import { actx } from "./context";
 
 export const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -15,7 +16,8 @@ export function voicesAt(count: number): readonly Voice[] {
   return [];
 }
 
-export const chordAt = (count: number) => count % CHORDS.length;
+// The progression restarts on its first chord each time the pad comes in.
+export const chordAt = (count: number) => mod((count % ARRANGEMENT_CHORDS) - INTRO_CHORDS, CHORDS.length);
 
 // chordCount/chordBeat track the scheduler (ahead of real time); nowCount is what's audible.
 export let chordCount = 0;

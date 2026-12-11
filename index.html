@@ -4,6 +4,18 @@
     <meta charset="utf8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>Lofi Drive</title>
+    <style>
+      html {
+        background: #1b1830;
+      }
+      body {
+        opacity: 0;
+      }
+      body.ready {
+        opacity: 1;
+        transition: opacity 0.3s;
+      }
+    </style>
     <meta name="claude:viewport-fit-sides" content="cover" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,18 +30,11 @@
       aria-label="A low-poly car driving at night down a highway between farm fields and a forest. Drag to look around."
     ></canvas>
 
-    <p class="hint" id="hint">L for lights, R for static, B for bass, M for melody, V for view. Drag to look around.</p>
-    <label id="fov-ctl">
-      FOV
-      <input id="fov" type="range" min="40" max="120" step="1" />
-      <span id="fov-val"></span>
-    </label>
+    <p class="hint" id="hint">D for debug (P, R, B, M toggle voices), V for view. Drag to look around.</p>
 
-    <div class="pad" id="pad">
+    <div class="pad" id="pad" hidden>
       <div class="grp stack">
-        <button id="btn-lights" class="wide" aria-label="Headlights" aria-pressed="true">
-          LIGHTS <small id="chord"></small>
-        </button>
+        <button id="btn-pad" class="wide" aria-label="Pad" aria-pressed="true">PAD <small id="chord"></small></button>
         <div class="row">
           <button id="btn-static" aria-label="Radio static" aria-pressed="false">STATIC</button>
           <button id="btn-bass" aria-label="Bass beats" aria-pressed="true">BASS</button>

@@ -20,24 +20,11 @@ const FP_MAX_FOV = 90;
 // ultra-wide windows still need enough height to show the gauges
 const FP_MIN_VFOV = 60;
 
-const fovSlider = document.getElementById("fov") as HTMLInputElement;
-const fovVal = document.getElementById("fov-val")!;
-let fovOverride: number | null = null;
-fovSlider.addEventListener("input", () => {
-  fovOverride = Number(fovSlider.value);
-  applyFov();
-});
-
 function applyFov() {
   const vForH = (h: number) => (2 * Math.atan(Math.tan((h * Math.PI) / 360) / camera.aspect) * 180) / Math.PI;
-  const v =
-    fovOverride ??
-    Math.max(Math.min(Math.max(FP_VFOV, vForH(FP_MIN_HFOV)), FP_MAX_FOV, vForH(FP_MAX_FOV)), FP_MIN_VFOV);
+  const v = Math.max(Math.min(Math.max(FP_VFOV, vForH(FP_MIN_HFOV)), FP_MAX_FOV, vForH(FP_MAX_FOV)), FP_MIN_VFOV);
   camera.fov = firstPerson ? v : 55;
   camera.updateProjectionMatrix();
-  const hDeg = (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 180) / Math.PI;
-  fovSlider.value = String(Math.round(camera.fov));
-  fovVal.textContent = `V ${Math.round(camera.fov)}\u00b0 H ${Math.round(hDeg)}\u00b0 @ ${innerWidth}x${innerHeight}`;
 }
 window.addEventListener("resize", applyFov);
 

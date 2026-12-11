@@ -83,14 +83,12 @@ export const { car, spinners, lower } = buildCar(bodyMat);
 car.position.set(0, 0.06, LANE_W / 2);
 scene.add(car);
 
-export const HEAD_INTENSITY = 2.6;
-export const headlights: THREE.SpotLight[] = [];
+const HEAD_INTENSITY = 2.6;
 for (const z of [-0.7, 0.7]) {
   const beam = new THREE.SpotLight(16773320, HEAD_INTENSITY, 46, 0.62, 0.55, 1.1);
   beam.position.set(2.1, 0.85, z);
   beam.target.position.set(14, 0, z * 0.6);
   car.add(beam, beam.target);
-  headlights.push(beam);
 }
 
 export const cockpit = buildCockpit(bodyMat);

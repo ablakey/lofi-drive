@@ -139,15 +139,17 @@ export function buildCockpit(bodyMat: THREE.Material) {
   rc.width = 72;
   rc.height = 18;
   const rx = rc.getContext("2d")!;
+  rx.fillStyle = "#0b1a12";
+  rx.fillRect(0, 0, rc.width, rc.height);
+  rx.fillStyle = "#7dffb0";
+  rx.font = "bold 11px monospace";
+  rx.textBaseline = "middle";
+  rx.fillText("88.1", 3, rc.height / 2 + 1);
   const radioTex = new THREE.CanvasTexture(rc);
   radioTex.magFilter = radioTex.minFilter = THREE.NearestFilter;
   radioTex.generateMipmaps = false;
-  facingDriver(
-    new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.04), new THREE.MeshBasicMaterial({ map: radioTex })),
-    0.394,
-    1.0,
-    -0.01,
-  );
+  const radioMat = new THREE.MeshBasicMaterial({ map: radioTex, color: 0x0d0d0d });
+  facingDriver(new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.04), radioMat), 0.394, 1.0, -0.01);
   for (const z of [-0.125, 0.105]) {
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8).rotateZ(Math.PI / 2), chrome);
     knob.position.set(0.39, 0.99, z);
@@ -186,7 +188,7 @@ export function buildCockpit(bodyMat: THREE.Material) {
   box(0.15, 0.035, 0.02, wheelMat, 0.12, -0.01, 0, wheel);
   box(0.035, 0.15, 0.02, wheelMat, 0, -0.12, 0, wheel);
 
-  // rear-view mirror (blank for now) + air freshener
+  // rear-view mirror (blank for now)
   box(0.02, 0.04, 0.02, trim, 0.4, 1.7, -0.16);
   const rvm = new THREE.Group();
   rvm.position.set(0.39, 1.635, -0.16);
@@ -194,14 +196,6 @@ export function buildCockpit(bodyMat: THREE.Material) {
   g.add(rvm);
   box(0.03, 0.085, 0.32, trim, 0, 0, 0, rvm);
   facingDriver(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.07), mirrorMat), -0.016, 0, 0, rvm);
-  const freshener = new THREE.Group();
-  freshener.position.set(0.38, 1.59, -0.09);
-  g.add(freshener);
-  box(0.003, 0.05, 0.003, chrome, 0, -0.025, 0, freshener);
-  const tree = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 3), flat(0x3fae5a));
-  tree.position.y = -0.08;
-  tree.scale.x = 0.2;
-  freshener.add(tree);
 
   // center console, shifter, handbrake
   box(0.72, 0.27, 0.24, trim, 0.06, 0.585, 0);
@@ -236,14 +230,14 @@ export function buildCockpit(bodyMat: THREE.Material) {
   box(0.06, 0.36, 0.26, benchSeam, -1.14, 0.9, 0).rotation.z = 0.15;
   box(0.16, 0.03, 1.6, trim, -1.3, 1.075, 0);
 
-  function setRadio(text: string) {
-    rx.fillStyle = "#0b1a12";
-    rx.fillRect(0, 0, rc.width, rc.height);
-    rx.fillStyle = "#7dffb0";
-    rx.font = "bold 11px monospace";
-    rx.textBaseline = "middle";
-    rx.fillText(text, 3, rc.height / 2 + 1);
-    radioTex.needsUpdate = true;
+  const RADIO_DIM = 0.05;
+  const RADIO_FADE = 8;
+  let radioLevel = 0;
+  function setRadio(on: boolean, dt: number) {
+    const target = on ? 1 : 0;
+    radioLevel += (target - radioLevel) * Math.min(1, RADIO_FADE * dt);
+    if (Math.abs(target - radioLevel) < 0.01) radioLevel = target;
+    radioMat.color.setScalar(RADIO_DIM + (1 - RADIO_DIM) * radioLevel);
   }
   return { group: g, tach, speedo, setRadio };
 }

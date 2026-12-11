@@ -1,21 +1,24 @@
-import { bassOn, melodyOn, setBassOn, setMelodyOn } from "./audio/beat";
-import { setStaticOn, staticOn } from "./audio/voices";
-import { HEAD_INTENSITY, headlights } from "./car/car";
+import { bassOn, debugOn, melodyOn, setBassOn, setDebugOn, setMelodyOn } from "./audio/beat";
+import { padOn, setPadOn, setStaticOn, staticOn } from "./audio/voices";
 
-const lightsBtn = document.getElementById("btn-lights")!;
-export let lightsOn = false;
-
-function setLights(on: boolean) {
-  lightsOn = on;
-  headlights.forEach((l) => (l.intensity = on ? HEAD_INTENSITY : 0));
-  lightsBtn.setAttribute("aria-pressed", String(on));
-}
-lightsBtn.addEventListener("click", () => setLights(!lightsOn));
+const pad = document.getElementById("pad")!;
 window.addEventListener("keydown", (e) => {
-  if (e.code !== "KeyL" || e.repeat) return;
-  setLights(!lightsOn);
+  if (e.code !== "KeyD" || e.repeat) return;
+  setDebugOn(!debugOn);
+  pad.hidden = !debugOn;
 });
-setLights(true);
+
+const padBtn = document.getElementById("btn-pad")!;
+
+function setPad(on: boolean) {
+  setPadOn(on);
+  padBtn.setAttribute("aria-pressed", String(on));
+}
+padBtn.addEventListener("click", () => setPad(!padOn));
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "KeyP" || e.repeat || !debugOn) return;
+  setPad(!padOn);
+});
 
 const staticBtn = document.getElementById("btn-static")!;
 
@@ -25,7 +28,7 @@ function setStatic(on: boolean) {
 }
 staticBtn.addEventListener("click", () => setStatic(!staticOn));
 window.addEventListener("keydown", (e) => {
-  if (e.code !== "KeyR" || e.repeat) return;
+  if (e.code !== "KeyR" || e.repeat || !debugOn) return;
   setStatic(!staticOn);
 });
 
@@ -37,7 +40,7 @@ function setBass(on: boolean) {
 }
 bassBtn.addEventListener("click", () => setBass(!bassOn));
 window.addEventListener("keydown", (e) => {
-  if (e.code !== "KeyB" || e.repeat) return;
+  if (e.code !== "KeyB" || e.repeat || !debugOn) return;
   setBass(!bassOn);
 });
 
@@ -49,6 +52,6 @@ function setMelody(on: boolean) {
 }
 melodyBtn.addEventListener("click", () => setMelody(!melodyOn));
 window.addEventListener("keydown", (e) => {
-  if (e.code !== "KeyM" || e.repeat) return;
+  if (e.code !== "KeyM" || e.repeat || !debugOn) return;
   setMelody(!melodyOn);
 });

@@ -1,21 +1,22 @@
 import * as THREE from "three";
+import { melodyOn, voiceWanted } from "../audio/beat";
 import { scene } from "../scene";
 import { hash } from "../util";
 
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(600, 24, 12),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: `
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: { uLevel: { value: 0 } },
+  vertexShader: `
       varying float vH;
       void main() {
         vH = normalize(position).y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
-    fragmentShader: `
+  fragmentShader: `
       varying float vH;
+      uniform float uLevel;
       void main() {
         float h = clamp(vH, 0.0, 1.0);
         vec3 c0 = vec3(0.082, 0.071, 0.165); // horizon, same as the fog
@@ -27,10 +28,10 @@ const sky = new THREE.Mesh(
         c = mix(c, c2, smoothstep(0.06, 0.24, h));
         c = mix(c, c3, smoothstep(0.24, 0.55, h));
         c = mix(c, c4, smoothstep(0.55, 1.0, h));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c * uLevel, 1.0);
       }`,
-  }),
-);
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 12), skyMat);
 sky.renderOrder = -10;
 sky.frustumCulled = false;
 scene.add(sky);
@@ -69,8 +70,23 @@ const sun = new THREE.Mesh(
 );
 scene.add(sun);
 
-export function followSky(cp: THREE.Vector3) {
+// The sky, stars, moon and fog fade in together while the melody plays.
+const SKY_FADE = 8;
+const HORIZON_COLOR = (scene.background as THREE.Color).clone();
+const MOON_COLOR = (sun.material as THREE.MeshBasicMaterial).color.clone();
+let skyLevel = 0;
+
+export function followSky(cp: THREE.Vector3, dt: number) {
+  const target = voiceWanted("lead", melodyOn) ? 1 : 0;
+  skyLevel += (target - skyLevel) * Math.min(1, SKY_FADE * dt);
+  if (Math.abs(target - skyLevel) < 0.01) skyLevel = target;
+  skyMat.uniforms.uLevel.value = skyLevel;
+  (stars.material as THREE.PointsMaterial).color.setScalar(skyLevel);
+  (sun.material as THREE.MeshBasicMaterial).color.copy(MOON_COLOR).multiplyScalar(skyLevel);
+  (scene.fog as THREE.Fog).color.copy(HORIZON_COLOR).multiplyScalar(skyLevel);
+  (scene.background as THREE.Color).copy(HORIZON_COLOR).multiplyScalar(skyLevel);
   sky.position.copy(cp);
   stars.position.copy(cp);
-  sun.position.set(cp.x - 330, 110, cp.z - 260);
+  // Ahead (+x) and to the right (+z), about 18° right of centre and 10° up.
+  sun.position.set(cp.x + 403, 75, cp.z + 131);
 }

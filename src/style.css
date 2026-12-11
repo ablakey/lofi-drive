@@ -148,23 +148,6 @@ button:focus-visible {
   background: var(--accent);
   color: #2a1030;
 }
-#fov-ctl {
-  position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  left: max(10px, env(safe-area-inset-left, 0px));
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  font: 500 11px var(--mono);
-  color: var(--fg);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-#fov-ctl input {
-  width: 110px;
-}
 #splash {
   position: fixed;
   inset: 0;
