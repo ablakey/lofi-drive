@@ -1,6 +1,6 @@
-import { CHORDS } from "../config";
+import type { Chord } from "../config";
 import { currentChord, midiHz } from "./chords";
-import { actx } from "./context";
+import { actx, voiceOut } from "./context";
 
 export type PadVoice = NonNullable<ReturnType<typeof padStart>>;
 
@@ -15,16 +15,16 @@ export function padStart() {
   lp.type = "lowpass";
   lp.frequency.value = 950;
   lp.Q.value = 0.4;
-  lp.connect(out).connect(ctx.destination);
+  lp.connect(out).connect(voiceOut(ctx, "pad"));
   const lfo = ctx.createOscillator();
   lfo.frequency.value = 0.17;
   const sweep = ctx.createGain();
   sweep.gain.value = 260;
   lfo.connect(sweep).connect(lp.frequency);
   lfo.start(t);
-  let idx = currentChord();
+  let current = currentChord();
   const oscs: OscillatorNode[] = [];
-  CHORDS[idx].notes.forEach((m, i) => {
+  current.notes.forEach((m, i) => {
     for (const cents of [-7, 7]) {
       const o = ctx.createOscillator();
       o.type = "sawtooth";
@@ -38,11 +38,11 @@ export function padStart() {
     }
   });
   return {
-    retune(chord: number) {
-      if (chord === idx) return;
-      idx = chord;
+    retune(chord: Chord) {
+      if (chord === current) return;
+      current = chord;
       const now = ctx.currentTime;
-      oscs.forEach((o, n) => o.frequency.setTargetAtTime(midiHz(CHORDS[chord].notes[n >> 1]), now, 0.05));
+      oscs.forEach((o, n) => o.frequency.setTargetAtTime(midiHz(chord.notes[n >> 1]), now, 0.05));
     },
     stop() {
       const end = ctx.currentTime;

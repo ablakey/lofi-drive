@@ -1,4 +1,4 @@
-import { bassOn, debugOn, melodyOn, setBassOn, setDebugOn, setMelodyOn } from "./audio/beat";
+import { bassOn, debugOn, melodyOn, setBassOn, setDebugOn, setMelodyOn, setTwinkleOn, twinkleOn } from "./audio/beat";
 import { padOn, setPadOn, setStaticOn, staticOn } from "./audio/voices";
 
 const pad = document.getElementById("pad")!;
@@ -54,4 +54,16 @@ melodyBtn.addEventListener("click", () => setMelody(!melodyOn));
 window.addEventListener("keydown", (e) => {
   if (e.code !== "KeyM" || e.repeat || !debugOn) return;
   setMelody(!melodyOn);
+});
+
+const twinkleBtn = document.getElementById("btn-twinkle")!;
+
+function setTwinkle(on: boolean) {
+  setTwinkleOn(on);
+  twinkleBtn.setAttribute("aria-pressed", String(on));
+}
+twinkleBtn.addEventListener("click", () => setTwinkle(!twinkleOn));
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "KeyT" || e.repeat || !debugOn) return;
+  setTwinkle(!twinkleOn);
 });

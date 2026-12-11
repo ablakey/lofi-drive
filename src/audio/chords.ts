@@ -1,23 +1,18 @@
-import { ARRANGEMENT, BEATS_PER_CHORD, CHORDS, INTRO_CHORDS, type Voice } from "../config";
-import { mod } from "../util";
+import { ARRANGEMENT, BEATS_PER_CHORD, CHORDS, type Voice } from "../config";
 import { actx } from "./context";
 
 export const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-const ARRANGEMENT_CHORDS = ARRANGEMENT.reduce((n, s) => n + s.chords, 0);
+const SEQUENCE = ARRANGEMENT.flatMap((s) => s.chords.map((chord) => ({ chord, voices: s.voices })));
 
 // count is the number of chord changes since the start.
-export function voicesAt(count: number): readonly Voice[] {
-  let pos = count % ARRANGEMENT_CHORDS;
-  for (const s of ARRANGEMENT) {
-    if (pos < s.chords) return s.voices;
-    pos -= s.chords;
-  }
-  return [];
-}
+export const voicesAt = (count: number): readonly Voice[] => SEQUENCE[count % SEQUENCE.length].voices;
 
-// The progression restarts on its first chord each time the pad comes in.
-export const chordAt = (count: number) => mod((count % ARRANGEMENT_CHORDS) - INTRO_CHORDS, CHORDS.length);
+// A rest falls back to the first chord so debug mode still has notes to play.
+export function chordAt(count: number) {
+  const { chord } = SEQUENCE[count % SEQUENCE.length];
+  return chord.notes.length ? chord : CHORDS[0];
+}
 
 // chordCount/chordBeat track the scheduler (ahead of real time); nowCount is what's audible.
 export let chordCount = 0;

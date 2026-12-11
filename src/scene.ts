@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { clamp } from "./util";
 
-const HORIZON = 1380906;
+const HORIZON = 0x05060e;
 
 export const canvas = document.getElementById("scene") as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });

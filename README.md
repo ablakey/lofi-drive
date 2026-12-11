@@ -18,7 +18,7 @@ Google Fonts load from a CDN, so the page needs a network connection. Press STAR
 - `src/main.ts`: frame loop, start screen, car motion
 - `src/scene.ts`: renderer, camera, global lights
 - `src/view.ts`: first-person/chase camera, drag-to-look
-- `src/toggles.ts`: debug mode and the pad, static, bass and melody buttons
+- `src/toggles.ts`: debug mode and the pad, static, bass, melody and twinkle buttons
 - `src/car/`: car body and cockpit models
 - `src/world/`: road, fields, forest, farms, sky, chunked world streaming
 - `src/config.ts`: the song: tempo, chords, melody and the arrangement timeline
@@ -26,21 +26,22 @@ Google Fonts load from a CDN, so the page needs a network connection. Press STAR
 
 ## Controls
 
-| Action      | Keyboard | Touch  |
-| ----------- | -------- | ------ |
-| Bass beats  | B        | BASS   |
-| Melody      | M        | MELODY |
-| Static      | R        | STATIC |
-| Debug mode  | D        |        |
-| Pad         | P        | PAD    |
-| View        | V        |        |
-| Look around | Drag     | Drag   |
+| Action      | Keyboard | Touch   |
+| ----------- | -------- | ------- |
+| Bass beats  | B        | BASS    |
+| Melody      | M        | MELODY  |
+| Twinkle     | T        | TWINKLE |
+| Static      | R        | STATIC  |
+| Debug mode  | D        |         |
+| Pad         | P        | PAD     |
+| View        | V        |         |
+| Look around | Drag     | Drag    |
 
 ## Music
 
-Everything is synthesized live with the Web Audio API. [src/config.ts](src/config.ts) defines the tempo, chords, melody and the `ARRANGEMENT` timeline, a looping list of sections that each say which voices play for how many chords.
+Everything is synthesized live with the Web Audio API. [src/config.ts](src/config.ts) defines the tempo, chords, melody and the `ARRANGEMENT` timeline, a looping list of sections that each hold a list of chords (one per chord change) and say which voices play during them.
 
-- **Pad**: The song is 2 chords of radio static, then 10 chords of pad alone (one pass through the progression), then 10 chords of pad plus melody, and it repeats. Each pad chord has a street lamp standing just past where it begins, so lamps appear ahead of the sound. Debug mode ignores this timeline; the PAD button toggles the pad and shows the current chord name.
+- **Pad**: The song is 2 chords of radio static, then 10 chords of pad alone (one pass through the progression), then 10 chords of pad plus melody, then 10 chords of pad, melody and twinkle (a high bell arpeggio, 16 notes per chord), and it repeats. Each pad chord has a street lamp standing just past where it begins, so lamps appear ahead of the sound. Debug mode ignores this timeline; the PAD button toggles the pad and shows the current chord name.
 - **Beat**: A kick and a bass pulse on the chord's root note (BASS toggles it) and a lead melody (MELODY toggles it) are available in debug mode only for now. The car drives at a fixed speed, one chord per lamp spacing.
 
 The progression is the `CHORDS` array in [src/config.ts](src/config.ts). Each entry is a chord name plus five MIDI notes, lowest first:

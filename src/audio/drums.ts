@@ -1,8 +1,9 @@
-import { noiseHit, tone } from "./context";
+import { noiseHit, tone, voiceOut } from "./context";
 
 export function subKick(c: AudioContext, t: number, v: number) {
-  tone(c, t, "sine", 100, 36, 0.34, 0.85 * v);
-  noiseHit(c, t, 0.02, "lowpass", 700, 0.7, 0.12 * v);
+  const out = voiceOut(c, "kick");
+  tone(c, t, "sine", 100, 36, 0.34, 0.85 * v, out);
+  noiseHit(c, t, 0.02, "lowpass", 700, 0.7, 0.12 * v, out);
 }
 
 export function bassPulse(c: AudioContext, t: number, hz: number, dur: number, v: number) {
@@ -15,7 +16,7 @@ export function bassPulse(c: AudioContext, t: number, hz: number, dur: number, v
   g.gain.setValueAtTime(1e-4, t);
   g.gain.linearRampToValueAtTime(0.36 * v, t + 0.01);
   g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
-  f.connect(g).connect(c.destination);
+  f.connect(g).connect(voiceOut(c, "bass"));
   for (const [type, level] of [
     ["sawtooth", 0.6],
     ["sine", 0.8],

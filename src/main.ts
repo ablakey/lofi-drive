@@ -4,7 +4,6 @@ import { chordAt, currentChordCount, voicesAt } from "./audio/chords";
 import { actx, audio } from "./audio/context";
 import { staticHeard, updateVoices } from "./audio/voices";
 import { car, cockpit, spinners } from "./car/car";
-import { CHORDS } from "./config";
 import { TOP_SPEED } from "./constants";
 import { camera, renderer, scene } from "./scene";
 import "./toggles";
@@ -19,7 +18,21 @@ document.getElementById("btn-start")!.addEventListener("click", () => {
 });
 let shownLabel = "";
 
-cockpit.speedo.rotation.z = 2.36 - 0.75 * 4.71;
+// Speedo drifts between 65% and 75%, its speed nudged randomly so the turnarounds aren't regular.
+const SPEEDO_MIN = 0.65;
+const SPEEDO_MAX = 0.75;
+let speedo = 0.7;
+let speedoVel = 0.006;
+
+function driftSpeedo(dt: number) {
+  speedoVel += (Math.random() - 0.5) * 0.05 * dt;
+  const mag = Math.min(0.012, Math.max(0.003, Math.abs(speedoVel)));
+  speedoVel = Math.sign(speedoVel) * mag;
+  speedo += speedoVel * dt;
+  if (speedo > SPEEDO_MAX) speedoVel = -Math.abs(speedoVel);
+  else if (speedo < SPEEDO_MIN) speedoVel = Math.abs(speedoVel);
+  cockpit.speedo.rotation.z = 2.36 - 4.71 * speedo;
+}
 
 // Tach rests at 30% and jumps to 40% on each kick.
 const TACH_REST = 0.3;
@@ -53,8 +66,9 @@ function frame(now: number) {
   updateBeat();
   const count = currentChordCount();
   updateVoices();
+  driftSpeedo(dt);
   cockpit.tach.rotation.z = 2.36 - 4.71 * (TACH_REST + TACH_KICK * Math.exp(-sinceKick() / TACH_DECAY));
-  const name = debugOn || voicesAt(count).includes("pad") ? CHORDS[chordAt(count)].name : "";
+  const name = debugOn || voicesAt(count).includes("pad") ? chordAt(count).name : "";
   if (name !== shownLabel) {
     shownLabel = name;
     chordEl.textContent = name;

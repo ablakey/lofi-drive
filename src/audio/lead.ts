@@ -1,12 +1,14 @@
 import { midiHz } from "./chords";
+import { voiceOut } from "./context";
 
 export type LeadVoice = ReturnType<typeof leadStart>;
 
 // Warm, simple lead: square + triangle at one pitch, soft lowpass, a little room and echo.
 export function leadStart(ctx: AudioContext) {
+  const out = voiceOut(ctx, "lead");
   const bus = ctx.createGain();
   bus.gain.value = 0.22;
-  bus.connect(ctx.destination);
+  bus.connect(out);
   const echo = ctx.createDelay(1);
   echo.delayTime.value = 0.45;
   const fb = ctx.createGain();
@@ -18,7 +20,7 @@ export function leadStart(ctx: AudioContext) {
   echoSend.gain.value = 0.15;
   bus.connect(echoSend).connect(echo).connect(echoTone);
   echoTone.connect(fb).connect(echo);
-  echoTone.connect(ctx.destination);
+  echoTone.connect(out);
   const rl = ctx.sampleRate * 1.4;
   const ir = ctx.createBuffer(2, rl, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
@@ -29,7 +31,7 @@ export function leadStart(ctx: AudioContext) {
   verb.buffer = ir;
   const verbSend = ctx.createGain();
   verbSend.gain.value = 0.15;
-  bus.connect(verbSend).connect(verb).connect(ctx.destination);
+  bus.connect(verbSend).connect(verb).connect(out);
   const lp = ctx.createBiquadFilter();
   lp.type = "lowpass";
   lp.frequency.value = 900;

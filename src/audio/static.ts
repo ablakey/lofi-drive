@@ -1,3 +1,5 @@
+import { voiceOut } from "./context";
+
 export type StaticVoice = ReturnType<typeof staticStart>;
 
 // Looped muffled snow with baked-in sparse clicks; the voice is just its texture.
@@ -28,7 +30,7 @@ export function staticStart(ctx: AudioContext) {
   snow.gain.value = 0.8;
   const out = ctx.createGain();
   out.gain.value = 0;
-  src.connect(hp).connect(muffle).connect(snow).connect(out).connect(ctx.destination);
+  src.connect(hp).connect(muffle).connect(snow).connect(out).connect(voiceOut(ctx, "static"));
   // slow shimmer so the snow breathes
   for (const [hz, depth] of [
     [0.13, 0.15],
